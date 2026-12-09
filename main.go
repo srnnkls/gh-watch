@@ -38,9 +38,11 @@ type options struct {
 
 func main() {
 	var (
-		opts     options
-		tagMatch string
-		contains string
+		opts       options
+		tagMatch   string
+		contains   string
+		afterMerge time.Duration
+		afterClose time.Duration
 	)
 
 	rootCmd := &cobra.Command{
@@ -101,13 +103,7 @@ func main() {
 					return events.DiffWith(old, new, env)
 				},
 				Terminal: func(s *pr.State) (poller.Verdict, bool) {
-					switch s.Status {
-					case "merged":
-						return poller.Verdict{Code: poller.ExitOK}, true
-					case "closed":
-						return poller.Verdict{Code: poller.ExitFailure}, true
-					}
-					return poller.Verdict{}, false
+					return prVerdict(s, afterMerge, afterClose)
 				},
 			})
 		},
@@ -206,6 +202,8 @@ func main() {
 			})
 		},
 	}
+	prCmd.Flags().DurationVar(&afterMerge, "after-merge", time.Hour, "Keep watching this long after the merge for late events (0: exit immediately)")
+	prCmd.Flags().DurationVar(&afterClose, "after-close", 24*time.Hour, "Keep watching this long after closing, in case it is reopened (0: exit immediately)")
 	tagCmd.Flags().StringVar(&tagMatch, "match", "", "Glob to filter tag names (default: all tags)")
 	tagCmd.Flags().StringVar(&contains, "contains", "", "Only report tags whose commit contains this commit SHA")
 
@@ -235,6 +233,23 @@ func watch[S any](opts options, client *ghapi.Client, cfg poller.Config[S]) erro
 	cfg.Strategy = strategy
 
 	return poller.Run(ctx, cfg)
+}
+
+// prVerdict ends a PR watch the given time after it was merged (exit 0) or closed (exit 1).
+func prVerdict(s *pr.State, afterMerge, afterClose time.Duration) (poller.Verdict, bool) {
+	since := func(t time.Time, d time.Duration) time.Time {
+		if t.IsZero() {
+			t = s.FetchedAt
+		}
+		return t.Add(d)
+	}
+	switch s.Status {
+	case "merged":
+		return poller.Verdict{Code: poller.ExitOK, Deadline: since(s.MergedAt, afterMerge)}, true
+	case "closed":
+		return poller.Verdict{Code: poller.ExitFailure, Deadline: since(s.ClosedAt, afterClose)}, true
+	}
+	return poller.Verdict{}, false
 }
 
 func exitCode(err error) int {

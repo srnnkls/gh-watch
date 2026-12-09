@@ -1,8 +1,10 @@
 package events
 
 import (
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/justincampbell/gh-watch/internal/checks"
 	"github.com/justincampbell/gh-watch/internal/pr"
@@ -52,25 +54,31 @@ func TestDiff_NilOld_InitialStateWithChecks(t *testing.T) {
 	}
 }
 
-func TestDiff_NilOld_MergedPR(t *testing.T) {
-	state := &pr.State{Number: 1, Status: "merged"}
-	events := aggregate(Diff(nil, state))
-	if len(events) != 1 {
-		t.Fatalf("expected 1 event, got %d", len(events))
-	}
-	if events[0].Event != PRMerged {
-		t.Errorf("expected PRMerged, got %s", events[0].Event)
+func TestDiff_NilOld_FinishedPRIsASnapshot(t *testing.T) {
+	for _, status := range []string{"merged", "closed"} {
+		events := Diff(nil, &pr.State{Number: 1, Status: status})
+		if len(events) != 1 || events[0].Event != InitialState || events[0].Details["status"] != status {
+			t.Errorf("%s: expected an initial-state with the status, got %v", status, events)
+		}
 	}
 }
 
-func TestDiff_NilOld_ClosedPR(t *testing.T) {
-	state := &pr.State{Number: 1, Status: "closed"}
-	events := aggregate(Diff(nil, state))
-	if len(events) != 1 {
-		t.Fatalf("expected 1 event, got %d", len(events))
+func TestDiff_PRReopened(t *testing.T) {
+	closedAt := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	old := &pr.State{Number: 1, Status: "closed", ClosedAt: closedAt}
+	new := &pr.State{Number: 1, Status: "open"}
+	events := Diff(old, new)
+	if len(events) != 1 || events[0].Event != PRReopened || events[0].ID != fmt.Sprintf("pr-reopened:1:%d", closedAt.Unix()) {
+		t.Fatalf("expected pr-reopened, got %v", events)
 	}
-	if events[0].Event != PRClosed {
-		t.Errorf("expected PRClosed, got %s", events[0].Event)
+}
+
+func TestDiff_KeepsReportingAfterMerge(t *testing.T) {
+	old := &pr.State{Number: 1, Status: "merged"}
+	new := &pr.State{Number: 1, Status: "merged", Comments: []pr.Comment{{ID: "5", Author: "bot", Body: "deployed"}}}
+	events := Diff(old, new)
+	if len(events) != 1 || events[0].Event != CommentAdded {
+		t.Fatalf("expected a late comment to be reported, got %v", events)
 	}
 }
 

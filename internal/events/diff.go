@@ -10,7 +10,7 @@ import (
 )
 
 // Diff compares old and new PR states and returns detected events.
-// If old is nil, this is the initial fetch and only terminal states are reported.
+// If old is nil, this is the initial fetch and only an initial-state snapshot is reported.
 func Diff(old, new *pr.State) []Event {
 	return DiffWith(old, new, Env{})
 }
@@ -18,35 +18,12 @@ func Diff(old, new *pr.State) []Event {
 // DiffWith is Diff with an explicit environment.
 func DiffWith(old, new *pr.State, env Env) []Event {
 	now := env.now()
-	var events []Event
-
-	// Terminal states
-	if new.Status == "merged" && (old == nil || old.Status != "merged") {
-		events = append(events, Event{
-			Timestamp: now,
-			ID:        fmt.Sprintf("pr-merged:%d:%s", new.Number, new.HeadSHA),
-			Event:     PRMerged,
-			Summary:   fmt.Sprintf("PR #%d has been merged", new.Number),
-			Details:   map[string]interface{}{"number": new.Number},
-		})
-		return events
-	}
-	if new.Status == "closed" && (old == nil || old.Status != "closed") {
-		events = append(events, Event{
-			Timestamp: now,
-			ID:        fmt.Sprintf("pr-closed:%d:%s", new.Number, new.HeadSHA),
-			Event:     PRClosed,
-			Summary:   fmt.Sprintf("PR #%d has been closed", new.Number),
-			Details:   map[string]interface{}{"number": new.Number},
-		})
-		return events
-	}
 
 	if old == nil {
-		events = append(events, initialStateEvent(new, now))
-		return events
+		return []Event{initialStateEvent(new, now)}
 	}
 
+	events := diffStatus(old, new, now)
 	events = append(events, diffPush(old, new, env)...)
 	events = append(events, diffChecks(
 		ciSnapshot{SHA: old.HeadSHA, Checks: old.CheckRuns, At: old.FetchedAt},
@@ -110,10 +87,46 @@ func DiffWith(old, new *pr.State, env Env) []Event {
 		})
 	}
 
-	// Reached only while open: a PR that leaves the queue by merging reports pr-merged instead.
-	events = append(events, diffMergeQueue(old, new, now)...)
+	// A PR that leaves the queue by merging reports pr-merged instead.
+	if new.Status == "open" {
+		events = append(events, diffMergeQueue(old, new, now)...)
+	}
 
 	return events
+}
+
+func diffStatus(old, new *pr.State, now time.Time) []Event {
+	if old.Status == new.Status {
+		return nil
+	}
+	details := map[string]interface{}{"number": new.Number}
+	switch new.Status {
+	case "merged":
+		return []Event{{
+			Timestamp: now,
+			ID:        fmt.Sprintf("pr-merged:%d:%s", new.Number, new.HeadSHA),
+			Event:     PRMerged,
+			Summary:   fmt.Sprintf("PR #%d has been merged", new.Number),
+			Details:   details,
+		}}
+	case "closed":
+		return []Event{{
+			Timestamp: now,
+			ID:        fmt.Sprintf("pr-closed:%d:%d", new.Number, new.ClosedAt.Unix()),
+			Event:     PRClosed,
+			Summary:   fmt.Sprintf("PR #%d has been closed", new.Number),
+			Details:   details,
+		}}
+	case "open":
+		return []Event{{
+			Timestamp: now,
+			ID:        fmt.Sprintf("pr-reopened:%d:%d", new.Number, old.ClosedAt.Unix()),
+			Event:     PRReopened,
+			Summary:   fmt.Sprintf("PR #%d has been reopened", new.Number),
+			Details:   details,
+		}}
+	}
+	return nil
 }
 
 func idSet[T any](items []T, id func(T) string) map[string]bool {
@@ -235,7 +248,7 @@ func initialStateEvent(state *pr.State, now time.Time) Event {
 			"reviews":           len(state.Reviews),
 			"head_sha":          state.HeadSHA,
 			"draft":             state.IsDraft,
-			"labels":            state.Labels,
+			"labels":            append([]string{}, state.Labels...),
 			"comments":          len(state.Comments),
 		},
 	}

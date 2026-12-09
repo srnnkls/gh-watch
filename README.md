@@ -46,6 +46,13 @@ gh watch <command> [flags]
 
 Watch a pull request for state changes. If no PR number is given, the PR for the current branch is detected automatically.
 
+After the PR is merged it keeps being watched for `--after-merge` (bots comment late), after it is closed for `--after-close` (it may be reopened), counted from the merge or close time; then the watch exits 0 for a merge and 1 for a close. A PR that is already merged or closed when watching begins starts with `initial-state` and follows the same rule, so a PR closed long ago exits right away. A reopened PR (`pr-reopened`) is watched as before.
+
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--after-merge` | Keep watching this long after the merge; `0` exits immediately | `1h` |
+| `--after-close` | Keep watching this long after closing; `0` exits immediately | `24h` |
+
 #### `gh watch commit <sha-or-url> [flags]`
 
 Watch a commit for CI status changes. Exits after the first `ci-failed` (as soon as any check fails, without waiting for the rest) or after `ci-passed` (every check completed successfully). If the commit already has a verdict when watching begins, it is reported right after `initial-state`.
@@ -171,7 +178,7 @@ The first event emitted is always `initial-state` — a snapshot of the resource
 
 | Event | Description |
 |-------|-------------|
-| `initial-state` | Snapshot of current state (always first, never triggers `--exit` or `--exit-on`) |
+| `initial-state` | Snapshot of current state, including `status` (`open`, `merged`, `closed`) for PRs (always first, never triggers `--exit`, `--exit-on` or `--once`) |
 | `ci-passed` | Every check on the head commit completed with `success`, `skipped` or `neutral`; queued, running and waiting checks never count as passed |
 | `ci-failed` | A check on the head commit concluded `failure`, `timed_out`, `cancelled` or `startup_failure`; emitted on the first failure without waiting for the remaining checks, and once per head commit (again after a re-run fails anew) |
 | `check` | A check run, commit status or check-less workflow run changed outcome; `details.outcome` is `running`, `waiting` (awaiting approval or environment protection, `action_required`), `passed` or `failed` |
@@ -189,8 +196,9 @@ The first event emitted is always `initial-state` — a snapshot of the resource
 | `merge-queue-entered` | The PR was added to the merge queue |
 | `merge-queue-status-changed` | The PR's merge queue entry changed state (e.g. `AWAITING_CHECKS` → `UNMERGEABLE`) |
 | `merge-queue-removed` | The PR left the merge queue without merging (e.g. kicked out on failure) |
-| `pr-merged` | The PR was merged (terminal) |
-| `pr-closed` | The PR was closed (terminal) |
+| `pr-merged` | The PR was merged (the watch ends `--after-merge` later) |
+| `pr-closed` | The PR was closed without merging (the watch ends `--after-close` later) |
+| `pr-reopened` | The closed PR was reopened |
 | `new-commit` | A new commit was pushed to a watched branch |
 | `tag-created` | A new tag appeared (in `--contains` mode, only tags including the target commit; `"preexisting": true` if it already existed at watch start) |
 

@@ -1,0 +1,42 @@
+package main
+
+import (
+	"testing"
+	"time"
+
+	"github.com/justincampbell/gh-watch/internal/poller"
+	"github.com/justincampbell/gh-watch/internal/pr"
+)
+
+func TestPRVerdict(t *testing.T) {
+	at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name     string
+		state    pr.State
+		terminal bool
+		want     poller.Verdict
+	}{
+		{"open", pr.State{Status: "open"}, false, poller.Verdict{}},
+		{"merged", pr.State{Status: "merged", MergedAt: at}, true, poller.Verdict{Code: 0, Deadline: at.Add(time.Hour)}},
+		{"closed", pr.State{Status: "closed", ClosedAt: at}, true, poller.Verdict{Code: 1, Deadline: at.Add(24 * time.Hour)}},
+		{"no timestamp falls back to fetch time", pr.State{Status: "closed", FetchedAt: at}, true, poller.Verdict{Code: 1, Deadline: at.Add(24 * time.Hour)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := prVerdict(&tt.state, time.Hour, 24*time.Hour)
+			if ok != tt.terminal || got != tt.want {
+				t.Errorf("prVerdict = %+v, %v; want %+v, %v", got, ok, tt.want, tt.terminal)
+			}
+		})
+	}
+}
+
+func TestParseCommitURL(t *testing.T) {
+	ref, err := parseCommitURL("https://github.com/o/r/commit/abc123")
+	if err != nil || ref.owner != "o" || ref.repo != "r" || ref.sha != "abc123" {
+		t.Errorf("parseCommitURL = %+v, %v", ref, err)
+	}
+	if _, err := parseCommitURL("abc123"); err == nil {
+		t.Error("expected a bare SHA not to parse as a URL")
+	}
+}

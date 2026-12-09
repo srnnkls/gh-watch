@@ -20,6 +20,7 @@ const (
 	MergeQueueRemoved       EventType = "merge-queue-removed"
 	PRMerged                EventType = "pr-merged"
 	PRClosed                EventType = "pr-closed"
+	PRReopened              EventType = "pr-reopened"
 	PRPushed                EventType = "pr-pushed"
 	ReviewRequested         EventType = "review-requested"
 	ReadyForReview          EventType = "ready-for-review"
