@@ -63,7 +63,7 @@ Event streams are a GitHub preview: events are only a wake-up signal, every chan
 
 Watch a commit for CI status changes. Exits after the first `ci-failed` (as soon as any check fails, without waiting for the rest) or after `ci-passed` (every check completed successfully). If the commit already has a verdict when watching begins, it is reported right after `initial-state`.
 
-Accepts a bare SHA (uses the current repo) or a full GitHub commit URL:
+Accepts a bare SHA or a full GitHub commit URL. For a bare SHA without `-R` or `GH_REPO`, the repository is the current one if one of its remote branches contains the commit, else the first remote that has such a branch: in a fork's checkout, a commit pushed only to the fork is watched in the fork, where its CI runs.
 
 ```
 gh watch commit abc1234
@@ -104,6 +104,8 @@ gh watch tag --match 'v*' --contains abc1234
 | `--timeout` | Give up after this duration (e.g. `30m`) and exit 124 | none |
 | `--exclude-self` | Drop events whose `actor` is the authenticated user (events without a known actor are kept) | `false` |
 | `--state` | State file: the last snapshot and ETags are saved after each poll; on start, an existing file for the same resource is diffed against instead of emitting `initial-state` | none |
+
+Set `GH_WATCH_DEBUG=1` to log each poll to stderr: the resource and its state, the events found, and the next poll or the exit. Stdout keeps carrying only the JSON events.
 
 With `--state`, events that happened while the watcher was down (sleep, restart) are reported once on the next start: not lost, and not repeated. A state file written for a different resource is ignored and overwritten. Without `--state`, every start emits a fresh `initial-state`.
 

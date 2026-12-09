@@ -8,7 +8,10 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"os/exec"
 	"os/signal"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -153,7 +156,7 @@ func main() {
 				sha = parsed.sha
 			} else {
 				sha = args[0]
-				owner, repoName, err = resolveRepo(opts.repo)
+				owner, repoName, err = commitRepo(opts.repo, sha)
 				if err != nil {
 					return err
 				}
@@ -171,25 +174,9 @@ func main() {
 				return err
 			}
 
-			return watch(opts, client, fmt.Sprintf("commit:%s/%s@%s", owner, repoName, sha), poller.Config[commit.State]{
-				Since: sinceFunc(sinceTime, (*commit.State).Before),
-				Fetch: func() (*commit.State, error) {
-					return fetcher.Fetch(owner, repoName, sha)
-				},
-				Diff: func(old, cur *commit.State) []events.Event {
-					return events.DiffCommitWith(old, cur, env)
-				},
-				Terminal: func(s *commit.State) (poller.Verdict, bool) {
-					switch checks.Aggregate(s.CheckRuns) {
-					case checks.Failed:
-						return poller.Verdict{Code: poller.ExitFailure}, true
-					case checks.Passed:
-						return poller.Verdict{Code: poller.ExitOK}, true
-					case checks.Running, checks.Waiting:
-					}
-					return poller.Verdict{}, false
-				},
-			})
+			cfg := commitWatch(fetcher, env, owner, repoName, sha)
+			cfg.Since = sinceFunc(sinceTime, (*commit.State).Before)
+			return watch(opts, client, fmt.Sprintf("commit:%s/%s@%s", owner, repoName, sha), cfg)
 		},
 	}
 
@@ -273,6 +260,10 @@ func watch[S any](opts options, client *ghapi.Client, resource string, cfg polle
 	}
 	cfg.Strategy = strategy
 
+	if debug := os.Getenv("GH_WATCH_DEBUG"); debug != "" && debug != "0" {
+		cfg.Debug = os.Stderr
+	}
+
 	if opts.noSelf {
 		if client == nil {
 			var err error
@@ -308,6 +299,33 @@ func watch[S any](opts options, client *ghapi.Client, resource string, cfg polle
 	}
 
 	return poller.Run(ctx, cfg)
+}
+
+// commitWatch polls the checks of sha and ends once they all passed (exit 0) or one failed (exit 1).
+func commitWatch(fetcher commit.Fetcher, env events.Env, owner, repo, sha string) poller.Config[commit.State] {
+	return poller.Config[commit.State]{
+		Fetch: func() (*commit.State, error) {
+			return fetcher.Fetch(owner, repo, sha)
+		},
+		Diff: func(old, cur *commit.State) []events.Event {
+			return events.DiffCommitWith(old, cur, env)
+		},
+		Describe: func(s *commit.State) string {
+			sum := checks.Summarize(s.CheckRuns)
+			return fmt.Sprintf("%s/%s@%s: %d checks %s (%d passed, %d failed, %d pending, %d waiting)",
+				owner, repo, s.SHA, sum.Total, checks.Aggregate(s.CheckRuns), sum.Passed, sum.Failed, sum.Pending, sum.Waiting)
+		},
+		Terminal: func(s *commit.State) (poller.Verdict, bool) {
+			switch checks.Aggregate(s.CheckRuns) {
+			case checks.Failed:
+				return poller.Verdict{Code: poller.ExitFailure}, true
+			case checks.Passed:
+				return poller.Verdict{Code: poller.ExitOK}, true
+			case checks.Running, checks.Waiting:
+			}
+			return poller.Verdict{}, false
+		},
+	}
 }
 
 // prVerdict ends a PR watch the given time after it was merged (exit 0) or closed (exit 1).
@@ -375,6 +393,52 @@ func resolveRepo(flag string) (owner, name string, err error) {
 		return "", "", fmt.Errorf("detecting repository: %w", err)
 	}
 	return repo.Owner, repo.Name, nil
+}
+
+// commitRepo resolves the repository of a bare commit: -R or GH_REPO when given, else the current
+// repository if one of its remote branches contains the commit, else the first remote that has one.
+// A fork's commit is readable through its base repository too, but its CI ran in the fork.
+func commitRepo(flag, sha string) (owner, name string, err error) {
+	owner, name, err = resolveRepo(flag)
+	if flag != "" || os.Getenv("GH_REPO") != "" {
+		return owner, name, err
+	}
+	remotes := remotesContaining(sha)
+	if len(remotes) == 0 || err == nil && slices.ContainsFunc(remotes, func(r repository.Repository) bool {
+		return strings.EqualFold(r.Owner, owner) && strings.EqualFold(r.Name, name)
+	}) {
+		return owner, name, err
+	}
+	return remotes[0].Owner, remotes[0].Name, nil
+}
+
+var hexSHA = regexp.MustCompile(`^[0-9a-fA-F]{4,40}$`)
+
+// remotesContaining returns the repositories of the git remotes with a branch that contains sha.
+func remotesContaining(sha string) []repository.Repository {
+	if !hexSHA.MatchString(sha) {
+		return nil
+	}
+	refs, err := exec.Command("git", "for-each-ref", "--contains="+sha, "--format=%(refname)", "refs/remotes/").Output() //nolint:gosec // sha is hex, so git cannot take it for an option
+	if err != nil {
+		return nil
+	}
+	urls, err := exec.Command("git", "config", "--get-regexp", `^remote\..*\.url$`).Output()
+	if err != nil {
+		return nil
+	}
+	var repos []repository.Repository
+	for _, line := range strings.Split(strings.TrimSpace(string(urls)), "\n") {
+		key, remoteURL, _ := strings.Cut(line, " ")
+		remote := strings.TrimSuffix(strings.TrimPrefix(key, "remote."), ".url")
+		if !strings.Contains(string(refs), "refs/remotes/"+remote+"/") {
+			continue
+		}
+		if repo, err := repository.Parse(remoteURL); err == nil {
+			repos = append(repos, repo)
+		}
+	}
+	return repos
 }
 
 func buildExitOnEvents(exit bool, exitOn []string) []events.EventType {

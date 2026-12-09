@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/cenkalti/backoff/v5"
@@ -102,6 +103,12 @@ type Config[S any] struct {
 	// errors per poll. Zero uses the default (30 minutes).
 	RetryBudget time.Duration
 
+	// Debug, when set, receives one line per poll: the state, the events and what comes next.
+	Debug io.Writer
+
+	// Describe summarizes a state for Debug.
+	Describe func(*S) string
+
 	// RetryNotifyOut is where retry notices are written (defaults to stderr).
 	// Tests may set this to io.Discard.
 	RetryNotifyOut io.Writer
@@ -129,9 +136,10 @@ func Run[S any](ctx context.Context, cfg Config[S]) error {
 		return exit(ExitTimeout, nil)
 	}
 
-	for {
+	for poll := 1; ; poll++ {
 		state, err := fetchWithRetry(pollCtx, cfg.Fetch, cfg.RetryBudget, cfg.RetryNotifyOut)
 		if err != nil {
+			debugf(cfg.Debug, "poll %d: error: %v", poll, err)
 			if pollCtx.Err() != nil {
 				return stopped()
 			}
@@ -150,6 +158,12 @@ func Run[S any](ctx context.Context, cfg Config[S]) error {
 			detected = slices.DeleteFunc(detected, func(e events.Event) bool { return !cfg.Keep(e) })
 		}
 
+		described := "fetched"
+		if cfg.Describe != nil {
+			described = cfg.Describe(state)
+		}
+		line := fmt.Sprintf("poll %d: %s; events: %s", poll, described, eventList(detected))
+
 		if len(detected) > 0 && cfg.OnEvents != nil {
 			cfg.OnEvents(detected)
 		}
@@ -161,13 +175,11 @@ func Run[S any](ctx context.Context, cfg Config[S]) error {
 			if e.Event == events.InitialState {
 				continue
 			}
-			if cfg.Once {
+			if cfg.Once || slices.ContainsFunc(cfg.ExitOn, func(exitOn events.EventType) bool {
+				return exitOn == events.AnyEvent || e.Event == exitOn
+			}) {
+				debugf(cfg.Debug, "%s; exit %d on %s", line, events.ExitCode(e), e.Event)
 				return exit(events.ExitCode(e), nil)
-			}
-			for _, exitOn := range cfg.ExitOn {
-				if exitOn == events.AnyEvent || e.Event == exitOn {
-					return exit(events.ExitCode(e), nil)
-				}
 			}
 		}
 
@@ -177,12 +189,15 @@ func Run[S any](ctx context.Context, cfg Config[S]) error {
 			if v, ok := cfg.Terminal(state); ok {
 				left := time.Until(v.Deadline)
 				if left <= 0 {
+					debugf(cfg.Debug, "%s; terminal: exit %d", line, v.Code)
 					return exit(v.Code, nil)
 				}
 				pending = &v
 				wait = min(wait, left)
+				line += fmt.Sprintf("; terminal: exit %d at %s", v.Code, v.Deadline.Format(time.RFC3339))
 			}
 		}
+		debugf(cfg.Debug, "%s; next poll in %s", line, wait.Round(time.Second))
 
 		select {
 		case <-pollCtx.Done():
@@ -191,6 +206,25 @@ func Run[S any](ctx context.Context, cfg Config[S]) error {
 		case <-cfg.Wake:
 		}
 	}
+}
+
+// debugf writes one timestamped line to w, if set.
+func debugf(w io.Writer, format string, args ...any) {
+	if w != nil {
+		_, _ = fmt.Fprintf(w, "%s gh-watch: %s\n", time.Now().Format(time.RFC3339), fmt.Sprintf(format, args...))
+	}
+}
+
+// eventList names the types of evts, or "none".
+func eventList(evts []events.Event) string {
+	if len(evts) == 0 {
+		return "none"
+	}
+	names := make([]string, 0, len(evts))
+	for i := range evts {
+		names = append(names, string(evts[i].Event))
+	}
+	return strings.Join(names, ", ")
 }
 
 // appendNew appends the events of more whose ID is not already in events.

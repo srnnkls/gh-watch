@@ -259,3 +259,37 @@ func TestAdaptiveStrategyJitter(t *testing.T) {
 		}
 	}
 }
+
+func TestRunLogsEachPollToDebug(t *testing.T) {
+	var polls int
+	var debug bytes.Buffer
+	cfg := Config[int]{
+		Fetch: func() (*int, error) {
+			polls++
+			return &polls, nil
+		},
+		Diff: func(old, _ *int) []events.Event {
+			if old == nil {
+				return []events.Event{{Event: events.InitialState}}
+			}
+			return nil
+		},
+		Describe: func(n *int) string { return fmt.Sprintf("state %d", *n) },
+		Terminal: func(n *int) (Verdict, bool) { return Verdict{Code: ExitFailure}, *n == 3 },
+		Strategy: &FixedStrategy{Duration: time.Millisecond},
+		Debug:    &debug,
+	}
+
+	if code(Run(context.Background(), cfg)) != ExitFailure {
+		t.Fatal("expected the watch to end with the terminal verdict")
+	}
+	lines := strings.Split(strings.TrimSpace(debug.String()), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("expected one debug line per poll, got:\n%s", debug.String())
+	}
+	for i, want := range []string{"poll 1: state 1; events: initial-state", "poll 2: state 2; events: none", "poll 3: state 3; events: none; terminal: exit 1"} {
+		if !strings.Contains(lines[i], want) {
+			t.Errorf("debug line %d = %q, want it to contain %q", i+1, lines[i], want)
+		}
+	}
+}

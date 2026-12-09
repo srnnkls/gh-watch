@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
@@ -58,5 +60,46 @@ func TestParseSince(t *testing.T) {
 		if (err != nil) != tt.wantErr || !got.Equal(tt.want) {
 			t.Errorf("parseSince(%q) = %v, %v; want %v (error %v)", tt.in, got, err, tt.want, tt.wantErr)
 		}
+	}
+}
+
+func TestCommitRepoPrefersRemoteContainingCommit(t *testing.T) {
+	dir := t.TempDir()
+	setup := exec.Command("sh", "-c", `set -e
+		export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+		git init -q
+		git commit -q --allow-empty -m base
+		git rev-parse HEAD
+		git commit -q --allow-empty -m fork
+		git rev-parse HEAD
+		git remote add origin git@github.com:me/r.git
+		git remote add upstream https://github.com/up/r.git
+		git config remote.upstream.gh-resolved base
+		git update-ref refs/remotes/upstream/main HEAD~1
+		git update-ref refs/remotes/origin/main HEAD`)
+	setup.Dir = dir
+	out, err := setup.Output()
+	if err != nil {
+		t.Fatalf("setting up the repository: %v", err)
+	}
+	base, forked, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	t.Chdir(dir)
+	t.Setenv("GH_REPO", "")
+
+	tests := []struct {
+		name, flag, sha, want string
+	}{
+		{"commit only on the fork", "", forked[:7], "me/r"},
+		{"commit on the base too", "", base, "up/r"},
+		{"commit unknown locally", "", "0123456789abcdef0123456789abcdef01234567", "up/r"},
+		{"explicit repository", "other/r", forked, "other/r"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			owner, name, err := commitRepo(tt.flag, tt.sha)
+			if err != nil || owner+"/"+name != tt.want {
+				t.Errorf("commitRepo(%q, %q) = %s/%s, %v; want %s", tt.flag, tt.sha, owner, name, err, tt.want)
+			}
+		})
 	}
 }
