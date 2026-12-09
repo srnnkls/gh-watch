@@ -52,7 +52,10 @@ After the PR is merged it keeps being watched for `--after-merge` (bots comment 
 |------|-------------|---------|
 | `--after-merge` | Keep watching this long after the merge; `0` exits immediately | `1h` |
 | `--after-close` | Keep watching this long after closing; `0` exits immediately | `24h` |
+| `--events` | `auto` listens to GitHub event streams (`gh event listen --follow`) and polls right after a review, state change, push, merge conflict or completed check suite; `off` only polls on the interval | `auto` |
 | `--since` | On start, also report what happened after this time: a duration ago (`2h`) or an RFC3339 time | none |
+
+Event streams are a GitHub preview: events are only a wake-up signal, every change is still read and reported by polling, and comments have no stream events. When `gh event listen` is unavailable (older `gh`, preview not enabled for the account, 403) the watch silently falls back to interval polling. Listening creates or reuses an event subscription for the PR, which expires after 24 hours.
 
 `--since` (on `pr` and `commit`) follows `initial-state` with the events newer than the given time, then continues live: comments, inline comments, reviews, timeline events, merge or close, checks that started or completed since, and a push when the head commit was committed since (the commit date stands in for the push time). Review thread resolutions carry no timestamp and are not replayed. With `--state` and an existing state file, the saved snapshot takes precedence over `--since`.
 

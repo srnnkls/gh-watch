@@ -88,6 +88,9 @@ type Config[S any] struct {
 	// Keep, when set, drops the events it returns false for before they are emitted or can end the watch.
 	Keep func(events.Event) bool
 
+	// Wake, when it signals, starts the next poll right away.
+	Wake <-chan struct{}
+
 	// Save is called with each snapshot after its events were emitted.
 	Save func(*S)
 
@@ -181,6 +184,7 @@ func Run[S any](ctx context.Context, cfg Config[S]) error {
 		case <-pollCtx.Done():
 			return stopped()
 		case <-time.After(wait):
+		case <-cfg.Wake:
 		}
 	}
 }

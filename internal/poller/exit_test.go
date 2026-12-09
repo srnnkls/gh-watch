@@ -278,3 +278,30 @@ func TestRunKeepDropsEventsBeforeTheyEndTheWatch(t *testing.T) {
 		t.Errorf("expected the own comment to be dropped, got %v", emitted)
 	}
 }
+
+func TestRunPollsRightAwayOnWake(t *testing.T) {
+	wake := make(chan struct{}, 1)
+	var polls int
+	cfg := Config[int]{
+		Fetch: func() (*int, error) {
+			polls++
+			if polls == 1 {
+				wake <- struct{}{}
+			}
+			return fetchInt()
+		},
+		Diff:           sequence([]events.Event{{Event: events.InitialState}}, []events.Event{{Event: events.CommentAdded}}),
+		Wake:           wake,
+		Once:           true,
+		Strategy:       &FixedStrategy{Duration: time.Hour},
+		RetryNotifyOut: io.Discard,
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if got := code(Run(ctx, cfg)); got != ExitOK {
+		t.Fatalf("exit code %d, polls %d", got, polls)
+	}
+	if polls != 2 {
+		t.Errorf("expected the wake-up to trigger the second poll, got %d polls", polls)
+	}
+}

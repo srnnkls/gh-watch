@@ -20,6 +20,7 @@ import (
 	"github.com/justincampbell/gh-watch/internal/events"
 	"github.com/justincampbell/gh-watch/internal/excerpt"
 	"github.com/justincampbell/gh-watch/internal/ghapi"
+	"github.com/justincampbell/gh-watch/internal/listen"
 	"github.com/justincampbell/gh-watch/internal/output"
 	"github.com/justincampbell/gh-watch/internal/poller"
 	"github.com/justincampbell/gh-watch/internal/pr"
@@ -37,6 +38,7 @@ type options struct {
 	repo     string
 	state    string
 	noSelf   bool
+	wake     func(context.Context) (<-chan struct{}, func())
 }
 
 func main() {
@@ -47,6 +49,7 @@ func main() {
 		afterMerge time.Duration
 		afterClose time.Duration
 		since      string
+		eventsMode string
 	)
 
 	rootCmd := &cobra.Command{
@@ -104,6 +107,17 @@ func main() {
 			sinceTime, err := parseSince(since, time.Now())
 			if err != nil {
 				return err
+			}
+
+			switch eventsMode {
+			case "auto":
+				resource := fmt.Sprintf("https://github.com/%s/%s/pull/%d", owner, repoName, number)
+				opts.wake = func(ctx context.Context) (<-chan struct{}, func()) {
+					return listen.Wake(ctx, resource, listen.PullRequestEvents, listen.GH)
+				}
+			case "off":
+			default:
+				return fmt.Errorf("invalid --events %q: want auto or off", eventsMode)
 			}
 
 			return watch(opts, client, fmt.Sprintf("pr:%s/%s#%d", owner, repoName, number), poller.Config[pr.State]{
@@ -220,6 +234,7 @@ func main() {
 			})
 		},
 	}
+	prCmd.Flags().StringVar(&eventsMode, "events", "auto", "Use GitHub event streams (gh event listen) to poll right after a change: auto or off")
 	prCmd.Flags().DurationVar(&afterMerge, "after-merge", time.Hour, "Keep watching this long after the merge for late events (0: exit immediately)")
 	prCmd.Flags().DurationVar(&afterClose, "after-close", 24*time.Hour, "Keep watching this long after closing, in case it is reopened (0: exit immediately)")
 	for _, cmd := range []*cobra.Command{prCmd, commitCmd} {
@@ -280,6 +295,12 @@ func watch[S any](opts options, client *ghapi.Client, resource string, cfg polle
 				fmt.Fprintf(os.Stderr, "saving state: %v\n", err)
 			}
 		}
+	}
+
+	if opts.wake != nil {
+		wake, stop := opts.wake(ctx)
+		defer stop()
+		cfg.Wake = wake
 	}
 
 	return poller.Run(ctx, cfg)
