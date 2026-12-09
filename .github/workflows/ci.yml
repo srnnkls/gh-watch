@@ -1,20 +1,37 @@
-name: CI
-
+name: ci
 on:
   push:
-    branches: [main]
-  pull_request:
-
+    branches:
+      - main
+  pull_request: null
 jobs:
-  test:
+  gate:
+    runs-on: "${{ matrix.os }}"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - run: "mise run loqui:check"
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+    timeout-minutes: 30
+  loqui-gate:
+    if: "always()"
+    needs:
+      - gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-
-      - run: go build ./...
-      - run: go test ./...
-      - run: go vet ./...
+      - env:
+          RESULTS: "${{ join(needs.*.result, ' ') }}"
+        run: "for result in $RESULTS; do [ \"$result\" = success ] || exit 1; done"
+    timeout-minutes: 5
+concurrency:
+  cancel-in-progress: true
+  group: "ci-${{ github.ref }}"
+permissions:
+  contents: read

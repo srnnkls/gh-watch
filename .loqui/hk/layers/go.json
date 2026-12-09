@@ -1,0 +1,42 @@
+{
+  "fast": {
+    "go-fmt": {
+      "check": "golangci-lint fmt --diff",
+      "fix": "golangci-lint fmt",
+      "glob": ["**/*.go", "**/go.mod", "**/go.sum", ".golangci.yml"]
+    },
+    "go-lint": {
+      "check": "golangci-lint run",
+      "glob": ["**/*.go", "**/go.mod", "**/go.sum", ".golangci.yml"]
+    },
+    "go-mod-tidy": {
+      "check": "go mod tidy -diff",
+      "fix": "go mod tidy",
+      "glob": ["**/*.go", "**/go.mod", "**/go.sum", ".golangci.yml"]
+    }
+  },
+  "fixers": {
+    "go-fix": {
+      "fix": "go fix ./...",
+      "glob": ["**/*.go", "**/go.mod", "**/go.sum", ".golangci.yml"]
+    },
+    "go-fmt": {
+      "fix": "golangci-lint fmt",
+      "glob": ["**/*.go", "**/go.mod", "**/go.sum", ".golangci.yml"]
+    },
+    "go-mod-tidy": {
+      "fix": "go mod tidy",
+      "glob": ["**/*.go", "**/go.mod", "**/go.sum", ".golangci.yml"]
+    }
+  },
+  "heavy": {
+    "go-build": {
+      "check": "go build ./...",
+      "glob": ["**/*.go", "**/go.mod", "**/go.sum", ".golangci.yml"]
+    },
+    "go-test": {
+      "check": "mise run test:go",
+      "glob": ["**/*.go", "**/go.mod", "**/go.sum", ".golangci.yml"]
+    }
+  }
+}

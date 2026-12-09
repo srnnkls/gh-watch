@@ -1,0 +1,5 @@
+amends "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Config.pkl"
+import ".loqui/hk/gate.pkl"
+import ".loqui/hk/languages.pkl"
+
+hooks = gate.standard(languages.fast, languages.heavy, languages.fixers)
