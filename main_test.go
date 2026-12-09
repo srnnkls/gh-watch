@@ -85,6 +85,10 @@ func TestCommitRepoPrefersRemoteContainingCommit(t *testing.T) {
 	base, forked, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
 	t.Chdir(dir)
 	t.Setenv("GH_REPO", "")
+	t.Setenv("GH_CONFIG_DIR", t.TempDir())
+	t.Setenv("GH_HOST", "")
+	t.Setenv("GITHUB_TOKEN", "")
+	t.Setenv("GH_TOKEN", "test-token")
 
 	tests := []struct {
 		name, flag, sha, want string
