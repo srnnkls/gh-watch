@@ -21,17 +21,23 @@ type State struct {
 	CheckRuns []checks.CheckRun
 	Reviews   []Review
 	Comments  []Comment
+
+	FetchedAt time.Time
 }
 
 type Review struct {
-	Author string
-	State  string // "APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED"
-	Body   string
+	ID          string
+	Author      string
+	State       string // "APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED"
+	Body        string
+	URL         string
+	SubmittedAt time.Time
 }
 
 type Comment struct {
 	ID        string
 	Author    string
 	Body      string
+	URL       string
 	CreatedAt time.Time
 }

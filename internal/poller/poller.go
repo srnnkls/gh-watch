@@ -26,6 +26,20 @@ func (s *FixedStrategy) Interval() time.Duration {
 	return s.Duration
 }
 
+// AdaptiveStrategy polls at Base, stretched to the server's requested poll interval when that is larger.
+type AdaptiveStrategy struct {
+	Base         time.Duration
+	PollInterval func() time.Duration
+}
+
+func (s *AdaptiveStrategy) Interval() time.Duration {
+	d := s.Base
+	if s.PollInterval != nil {
+		d = max(d, s.PollInterval())
+	}
+	return d
+}
+
 // Config configures the poller for any watchable resource type S.
 type Config[S any] struct {
 	Fetch      func() (*S, error)

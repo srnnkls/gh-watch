@@ -2,9 +2,11 @@ package commit
 
 import (
 	"fmt"
+	"strings"
+	"time"
 
-	"github.com/cli/go-gh/v2/pkg/api"
 	"github.com/justincampbell/gh-watch/internal/checks"
+	"github.com/justincampbell/gh-watch/internal/ghapi"
 )
 
 // Fetcher retrieves commit CI state from GitHub.
@@ -12,110 +14,45 @@ type Fetcher interface {
 	Fetch(owner, repo, sha string) (*State, error)
 }
 
-// GraphQLFetcher uses the GitHub GraphQL API via go-gh.
-type GraphQLFetcher struct{}
+// RESTFetcher resolves the commit once, then lists its checks over ETag-revalidated REST.
+type RESTFetcher struct {
+	API    *ghapi.Client
+	Checks checks.Fetcher
 
-func NewFetcher() Fetcher {
-	return &GraphQLFetcher{}
+	resolved map[string]string
 }
 
-type graphQLResponse struct {
-	Repository struct {
-		Object struct {
-			TypeName           string `json:"__typename"`
-			OID                string `json:"oid"`
-			StatusCheckRollup *struct {
-				Contexts struct {
-					Nodes []struct {
-						TypeName   string `json:"__typename"`
-						Name       string
-						Status     string
-						Conclusion string
-						DetailsURL string `json:"detailsUrl"`
-						Context    string
-						State      string
-						TargetURL  string `json:"targetUrl"`
-					}
-				} `graphql:"contexts(first: 100)"`
-			}
-		} `graphql:"object(expression: $oid)"`
-	} `graphql:"repository(owner: $owner, name: $repo)"`
+func NewFetcher(client *ghapi.Client) *RESTFetcher {
+	return &RESTFetcher{API: client, Checks: checks.Fetcher{API: client}}
 }
 
-func (f *GraphQLFetcher) Fetch(owner, repo, sha string) (*State, error) {
-	client, err := api.DefaultGraphQLClient()
+func (f *RESTFetcher) Fetch(owner, repo, ref string) (*State, error) {
+	sha, err := f.resolve(owner, repo, ref)
 	if err != nil {
-		return nil, fmt.Errorf("creating GraphQL client: %w", err)
+		return nil, err
 	}
 
-	query := `query CommitStatus($owner: String!, $repo: String!, $oid: String!) {
-		repository(owner: $owner, name: $repo) {
-			object(expression: $oid) {
-				__typename
-				... on Commit {
-					oid
-					statusCheckRollup {
-						contexts(first: 100) {
-							nodes {
-								__typename
-								... on CheckRun {
-									name
-									status
-									conclusion
-									detailsUrl
-								}
-								... on StatusContext {
-									context
-									state
-									targetUrl
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	}`
-
-	variables := map[string]interface{}{
-		"owner": owner,
-		"repo":  repo,
-		"oid":   sha,
-	}
-
-	var resp graphQLResponse
-	if err := client.Do(query, variables, &resp); err != nil {
+	runs, err := f.Checks.Fetch(owner, repo, sha)
+	if err != nil {
 		return nil, fmt.Errorf("querying commit status: %w", err)
 	}
 
-	if resp.Repository.Object.TypeName != "Commit" {
-		return nil, fmt.Errorf("object %s is not a commit (got %s)", sha, resp.Repository.Object.TypeName)
-	}
-
-	state := &State{
-		SHA: resp.Repository.Object.OID,
-	}
-
-	if rollup := resp.Repository.Object.StatusCheckRollup; rollup != nil {
-		for _, ctx := range rollup.Contexts.Nodes {
-			if ctx.TypeName == "CheckRun" {
-				state.CheckRuns = append(state.CheckRuns, checks.CheckRun{
-					Name:       ctx.Name,
-					Status:     ctx.Status,
-					Conclusion: ctx.Conclusion,
-					URL:        ctx.DetailsURL,
-				})
-			} else if ctx.TypeName == "StatusContext" {
-				state.CheckRuns = append(state.CheckRuns, checks.CheckRun{
-					Name:       ctx.Context,
-					Status:     checks.StatusContextStateToStatus(ctx.State),
-					Conclusion: checks.StatusContextStateToConclusion(ctx.State),
-					URL:        ctx.TargetURL,
-				})
-			}
-		}
-	}
-
-	return state, nil
+	return &State{SHA: sha, CheckRuns: runs, FetchedAt: time.Now()}, nil
 }
 
+func (f *RESTFetcher) resolve(owner, repo, ref string) (string, error) {
+	key := owner + "/" + repo + "@" + ref
+	if sha, ok := f.resolved[key]; ok {
+		return sha, nil
+	}
+	body, err := f.API.Raw(fmt.Sprintf("repos/%s/%s/commits/%s", owner, repo, ref), "application/vnd.github.sha")
+	if err != nil {
+		return "", fmt.Errorf("resolving commit %s: %w", ref, err)
+	}
+	sha := strings.TrimSpace(string(body))
+	if f.resolved == nil {
+		f.resolved = make(map[string]string)
+	}
+	f.resolved[key] = sha
+	return sha, nil
+}

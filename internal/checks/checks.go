@@ -1,11 +1,26 @@
 package checks
 
+import "time"
+
+// Kinds of CheckRun sources.
+const (
+	KindCheckRun = "check-run"
+	KindStatus   = "status"
+)
+
 // CheckRun represents a CI check or status context on a commit.
 type CheckRun struct {
+	ID         int64
+	Kind       string // KindCheckRun or KindStatus
+	App        string // slug of the GitHub App that created a check run, e.g. "github-actions"
+	SuiteID    int64
 	Name       string
 	Status     string // "QUEUED", "IN_PROGRESS", "COMPLETED", "WAITING", "PENDING", "REQUESTED"
 	Conclusion string // "SUCCESS", "FAILURE", "NEUTRAL", "SKIPPED", "CANCELLED", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED", "STALE", ""
 	URL        string
+
+	StartedAt   time.Time
+	CompletedAt time.Time // for statuses, when the state last changed
 }
 
 // Outcome is the coarse state of a check, or of a set of checks.

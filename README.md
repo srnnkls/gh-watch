@@ -154,6 +154,10 @@ The first event emitted is always `initial-state` — a snapshot of the resource
 | `new-commit` | A new commit was pushed to a watched branch |
 | `tag-created` | A new tag appeared (in `--contains` mode, only tags including the target commit; `"preexisting": true` if it already existed at watch start) |
 
+## API usage
+
+Check runs, commit statuses, reviews and comments are read over the REST API with conditional requests: each endpoint's `ETag` is sent back as `If-None-Match`, and a `304 Not Modified` reuses the cached body without counting against the rate limit. Pull request metadata (state, mergeability, merge queue) is read over GraphQL, which has no conditional requests. When GitHub sends an `X-Poll-Interval` larger than `--interval`, the larger interval is used.
+
 ## Errors
 
 Transient GitHub failures are retried automatically with jittered exponential backoff, up to a 30-minute budget per poll — long enough to ride out a GitHub incident instead of aborting the watch. Treated as transient:

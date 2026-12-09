@@ -15,6 +15,7 @@ import (
 	"github.com/justincampbell/gh-watch/internal/branch"
 	"github.com/justincampbell/gh-watch/internal/commit"
 	"github.com/justincampbell/gh-watch/internal/events"
+	"github.com/justincampbell/gh-watch/internal/ghapi"
 	"github.com/justincampbell/gh-watch/internal/output"
 	"github.com/justincampbell/gh-watch/internal/poller"
 	"github.com/justincampbell/gh-watch/internal/pr"
@@ -73,7 +74,11 @@ func main() {
 			ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 			defer cancel()
 
-			fetcher := pr.NewFetcher()
+			client, err := ghapi.New()
+			if err != nil {
+				return err
+			}
+			fetcher := pr.NewFetcher(client)
 
 			return poller.Run(ctx, poller.Config[pr.State]{
 				Fetch: func() (*pr.State, error) {
@@ -85,8 +90,9 @@ func main() {
 				IsTerminal: func(e events.Event) bool {
 					return e.Event == events.PRMerged || e.Event == events.PRClosed
 				},
-				Strategy: &poller.FixedStrategy{
-					Duration: interval,
+				Strategy: &poller.AdaptiveStrategy{
+					Base:         interval,
+					PollInterval: client.PollInterval,
 				},
 				OnEvents: writer.WriteEvents,
 				ExitOn:   buildExitOnEvents(exit, exitOn),
@@ -122,7 +128,11 @@ func main() {
 			ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 			defer cancel()
 
-			fetcher := commit.NewFetcher()
+			client, err := ghapi.New()
+			if err != nil {
+				return err
+			}
+			fetcher := commit.NewFetcher(client)
 
 			return poller.Run(ctx, poller.Config[commit.State]{
 				Fetch: func() (*commit.State, error) {
@@ -134,8 +144,9 @@ func main() {
 				IsTerminal: func(e events.Event) bool {
 					return e.Event == events.CIAllPassed || e.Event == events.CIFailed
 				},
-				Strategy: &poller.FixedStrategy{
-					Duration: interval,
+				Strategy: &poller.AdaptiveStrategy{
+					Base:         interval,
+					PollInterval: client.PollInterval,
 				},
 				OnEvents: writer.WriteEvents,
 				ExitOn:   buildExitOnEvents(exit, exitOn),

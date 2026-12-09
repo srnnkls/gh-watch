@@ -1,0 +1,126 @@
+package checks
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/justincampbell/gh-watch/internal/ghapi"
+)
+
+// Fetcher lists the check runs and commit statuses of a commit over ETag-revalidated REST.
+type Fetcher struct {
+	API *ghapi.Client
+}
+
+type restCheckRun struct {
+	ID          int64      `json:"id"`
+	Name        string     `json:"name"`
+	Status      string     `json:"status"`
+	Conclusion  *string    `json:"conclusion"`
+	HTMLURL     string     `json:"html_url"`
+	DetailsURL  string     `json:"details_url"`
+	StartedAt   *time.Time `json:"started_at"`
+	CompletedAt *time.Time `json:"completed_at"`
+	App         *struct {
+		Slug string `json:"slug"`
+	} `json:"app"`
+	CheckSuite *struct {
+		ID int64 `json:"id"`
+	} `json:"check_suite"`
+}
+
+type restStatus struct {
+	ID        int64     `json:"id"`
+	Context   string    `json:"context"`
+	State     string    `json:"state"`
+	TargetURL string    `json:"target_url"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// Fetch returns the latest check run per name and the latest status per context on sha.
+func (f Fetcher) Fetch(owner, repo, sha string) ([]CheckRun, error) {
+	var runs []CheckRun
+
+	err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/commits/%s/check-runs?per_page=100", owner, repo, sha), func(body []byte) error {
+		var page struct {
+			CheckRuns []restCheckRun `json:"check_runs"`
+		}
+		if err := json.Unmarshal(body, &page); err != nil {
+			return err
+		}
+		for _, r := range page.CheckRuns {
+			runs = append(runs, r.toCheckRun())
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("listing check runs: %w", err)
+	}
+
+	err = f.API.GetAll(fmt.Sprintf("repos/%s/%s/commits/%s/status?per_page=100", owner, repo, sha), func(body []byte) error {
+		var page struct {
+			Statuses []restStatus `json:"statuses"`
+		}
+		if err := json.Unmarshal(body, &page); err != nil {
+			return err
+		}
+		for _, s := range page.Statuses {
+			runs = append(runs, s.toCheckRun())
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("listing commit statuses: %w", err)
+	}
+
+	return runs, nil
+}
+
+func (r restCheckRun) toCheckRun() CheckRun {
+	c := CheckRun{
+		ID:     r.ID,
+		Kind:   KindCheckRun,
+		Name:   r.Name,
+		Status: strings.ToUpper(r.Status),
+		URL:    r.DetailsURL,
+	}
+	if c.URL == "" {
+		c.URL = r.HTMLURL
+	}
+	if r.Conclusion != nil {
+		c.Conclusion = strings.ToUpper(*r.Conclusion)
+	}
+	if r.App != nil {
+		c.App = r.App.Slug
+	}
+	if r.CheckSuite != nil {
+		c.SuiteID = r.CheckSuite.ID
+	}
+	if r.StartedAt != nil {
+		c.StartedAt = *r.StartedAt
+	}
+	if r.CompletedAt != nil {
+		c.CompletedAt = *r.CompletedAt
+	}
+	return c
+}
+
+func (s restStatus) toCheckRun() CheckRun {
+	state := strings.ToUpper(s.State)
+	c := CheckRun{
+		ID:         s.ID,
+		Kind:       KindStatus,
+		Name:       s.Context,
+		Status:     StatusContextStateToStatus(state),
+		Conclusion: StatusContextStateToConclusion(state),
+		URL:        s.TargetURL,
+		StartedAt:  s.CreatedAt,
+	}
+	if c.Status == "COMPLETED" {
+		c.CompletedAt = s.UpdatedAt
+	}
+	return c
+}

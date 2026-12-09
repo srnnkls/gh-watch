@@ -196,3 +196,19 @@ func (t *stubTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	req.URL.Host = t.target.Host
 	return http.DefaultTransport.RoundTrip(req)
 }
+
+func TestAdaptiveStrategyHonoursLargerPollInterval(t *testing.T) {
+	tests := []struct {
+		base, hint, want time.Duration
+	}{
+		{time.Minute, 0, time.Minute},
+		{time.Minute, 30 * time.Second, time.Minute},
+		{30 * time.Second, 90 * time.Second, 90 * time.Second},
+	}
+	for _, tt := range tests {
+		s := &AdaptiveStrategy{Base: tt.base, PollInterval: func() time.Duration { return tt.hint }}
+		if got := s.Interval(); got != tt.want {
+			t.Errorf("Interval(base %s, hint %s) = %s, want %s", tt.base, tt.hint, got, tt.want)
+		}
+	}
+}
