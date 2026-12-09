@@ -61,6 +61,12 @@ type Config[S any] struct {
 	// Timeout ends the watch with ExitTimeout, or with a pending Verdict's code; zero means none.
 	Timeout time.Duration
 
+	// Initial is a snapshot saved by an earlier run; when set, the first poll diffs against it instead of starting fresh.
+	Initial *S
+
+	// Save is called with each snapshot after its events were emitted.
+	Save func(*S)
+
 	// RetryBudget caps the total wall-clock time spent retrying transient
 	// errors per poll. Zero uses the default (30 minutes).
 	RetryBudget time.Duration
@@ -79,7 +85,7 @@ func Run[S any](ctx context.Context, cfg Config[S]) error {
 		defer cancel()
 	}
 
-	var lastState *S
+	lastState := cfg.Initial
 	var pending *Verdict
 
 	stopped := func() error {
@@ -109,6 +115,9 @@ func Run[S any](ctx context.Context, cfg Config[S]) error {
 
 		if len(detected) > 0 && cfg.OnEvents != nil {
 			cfg.OnEvents(detected)
+		}
+		if cfg.Save != nil {
+			cfg.Save(state)
 		}
 
 		for _, e := range detected {

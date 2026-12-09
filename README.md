@@ -92,6 +92,9 @@ gh watch tag --match 'v*' --contains abc1234
 | `--exit-on` | Exit after specific event types (comma-separated) | |
 | `--once` | Exit after the first event other than `initial-state` | `false` |
 | `--timeout` | Give up after this duration (e.g. `30m`) and exit 124 | none |
+| `--state` | State file: the last snapshot and ETags are saved after each poll; on start, an existing file for the same resource is diffed against instead of emitting `initial-state` | none |
+
+With `--state`, events that happened while the watcher was down (sleep, restart) are reported once on the next start: not lost, and not repeated. A state file written for a different resource is ignored and overwritten. Without `--state`, every start emits a fresh `initial-state`.
 
 ### Exit codes
 

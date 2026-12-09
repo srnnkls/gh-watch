@@ -23,6 +23,7 @@ import (
 	"github.com/justincampbell/gh-watch/internal/output"
 	"github.com/justincampbell/gh-watch/internal/poller"
 	"github.com/justincampbell/gh-watch/internal/pr"
+	"github.com/justincampbell/gh-watch/internal/statefile"
 	"github.com/justincampbell/gh-watch/internal/tag"
 	"github.com/spf13/cobra"
 )
@@ -34,6 +35,7 @@ type options struct {
 	once     bool
 	timeout  time.Duration
 	repo     string
+	state    string
 }
 
 func main() {
@@ -56,6 +58,7 @@ func main() {
 	rootCmd.PersistentFlags().BoolVar(&opts.once, "once", false, "Exit after the first event other than initial-state")
 	rootCmd.PersistentFlags().DurationVar(&opts.timeout, "timeout", 0, "Give up after this long and exit 124 (0: no timeout)")
 	rootCmd.PersistentFlags().StringVarP(&opts.repo, "repo", "R", "", "Repository as [HOST/]OWNER/REPO (default: current repository)")
+	rootCmd.PersistentFlags().StringVar(&opts.state, "state", "", "Save the last snapshot here after each poll and resume from it on start")
 	rootCmd.SilenceUsage = true
 	rootCmd.SilenceErrors = true
 
@@ -95,7 +98,7 @@ func main() {
 				},
 			}
 
-			return watch(opts, client, poller.Config[pr.State]{
+			return watch(opts, client, fmt.Sprintf("pr:%s/%s#%d", owner, repoName, number), poller.Config[pr.State]{
 				Fetch: func() (*pr.State, error) {
 					return fetcher.Fetch(owner, repoName, number)
 				},
@@ -137,7 +140,7 @@ func main() {
 			fetcher := commit.NewFetcher(client)
 			env := events.Env{Failures: excerpt.Fetcher{API: client, Owner: owner, Repo: repoName}.Failures}
 
-			return watch(opts, client, poller.Config[commit.State]{
+			return watch(opts, client, fmt.Sprintf("commit:%s/%s@%s", owner, repoName, sha), poller.Config[commit.State]{
 				Fetch: func() (*commit.State, error) {
 					return fetcher.Fetch(owner, repoName, sha)
 				},
@@ -170,7 +173,7 @@ func main() {
 			branchName := args[0]
 			fetcher := branch.NewFetcher()
 
-			return watch(opts, nil, poller.Config[branch.State]{
+			return watch(opts, nil, fmt.Sprintf("branch:%s/%s:%s", owner, repoName, branchName), poller.Config[branch.State]{
 				Fetch: func() (*branch.State, error) {
 					return fetcher.Fetch(owner, repoName, branchName)
 				},
@@ -194,7 +197,7 @@ func main() {
 			}
 			fetcher := tag.NewFetcher()
 
-			return watch(opts, nil, poller.Config[tag.State]{
+			return watch(opts, nil, fmt.Sprintf("tag:%s/%s:%s:%s", owner, repoName, tagMatch, contains), poller.Config[tag.State]{
 				Fetch: func() (*tag.State, error) {
 					return fetcher.Fetch(owner, repoName, tagMatch, contains)
 				},
@@ -216,7 +219,7 @@ func main() {
 }
 
 // watch runs the poller with the options shared by every command.
-func watch[S any](opts options, client *ghapi.Client, cfg poller.Config[S]) error {
+func watch[S any](opts options, client *ghapi.Client, resource string, cfg poller.Config[S]) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
@@ -231,6 +234,20 @@ func watch[S any](opts options, client *ghapi.Client, cfg poller.Config[S]) erro
 		strategy.PollInterval = client.PollInterval
 	}
 	cfg.Strategy = strategy
+
+	if opts.state != "" {
+		file := statefile.File[S]{Path: opts.state, Resource: resource, API: client}
+		initial, err := file.Load()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "ignoring state file: %v\n", err)
+		}
+		cfg.Initial = initial
+		cfg.Save = func(s *S) {
+			if err := file.Save(s); err != nil {
+				fmt.Fprintf(os.Stderr, "saving state: %v\n", err)
+			}
+		}
+	}
 
 	return poller.Run(ctx, cfg)
 }

@@ -196,3 +196,30 @@ func TestRunVerdictWithdrawnWhenStateRecovers(t *testing.T) {
 		t.Errorf("expected the withdrawn verdict to leave the timeout in charge, got %d", got)
 	}
 }
+
+func TestRunResumesFromInitialAndSaves(t *testing.T) {
+	prior := 7
+	var diffedAgainst *int
+	var saved []int
+	cfg := Config[int]{
+		Fetch: fetchInt,
+		Diff: func(old, _ *int) []events.Event {
+			diffedAgainst = old
+			return []events.Event{{Event: events.CommentAdded}}
+		},
+		Initial:        &prior,
+		Save:           func(s *int) { saved = append(saved, *s) },
+		Once:           true,
+		Strategy:       &FixedStrategy{Duration: time.Millisecond},
+		RetryNotifyOut: io.Discard,
+	}
+	if got := code(Run(context.Background(), cfg)); got != ExitOK {
+		t.Fatalf("exit code %d", got)
+	}
+	if diffedAgainst == nil || *diffedAgainst != 7 {
+		t.Errorf("expected the first diff against the saved snapshot, got %v", diffedAgainst)
+	}
+	if len(saved) != 1 || saved[0] != 1 {
+		t.Errorf("expected the new snapshot to be saved, got %v", saved)
+	}
+}
