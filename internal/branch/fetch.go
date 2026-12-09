@@ -1,3 +1,4 @@
+// Package branch fetches the head commit of a branch from GitHub.
 package branch
 
 import (
@@ -14,6 +15,7 @@ type Fetcher interface {
 // GraphQLFetcher uses the GitHub GraphQL API via go-gh.
 type GraphQLFetcher struct{}
 
+// NewFetcher returns a Fetcher backed by the GitHub GraphQL API.
 func NewFetcher() Fetcher {
 	return &GraphQLFetcher{}
 }
@@ -35,6 +37,7 @@ type graphQLResponse struct {
 	} `graphql:"repository(owner: $owner, name: $repo)"`
 }
 
+// Fetch returns the head commit of branch in owner/repo.
 func (f *GraphQLFetcher) Fetch(owner, repo, branch string) (*State, error) {
 	client, err := api.DefaultGraphQLClient()
 	if err != nil {

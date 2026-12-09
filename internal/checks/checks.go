@@ -1,3 +1,4 @@
+// Package checks models CI check runs and commit statuses and classifies their outcome.
 package checks
 
 import "time"
@@ -27,11 +28,16 @@ type CheckRun struct {
 // Outcome is the coarse state of a check, or of a set of checks.
 type Outcome string
 
+// Outcomes a check, or a set of checks, can have.
 const (
+	// Running means a check has not yet concluded.
 	Running Outcome = "running"
+	// Waiting means a check is blocked on approval or has an inconclusive result.
 	Waiting Outcome = "waiting"
-	Passed  Outcome = "passed"
-	Failed  Outcome = "failed"
+	// Passed means a check completed successfully, neutrally or was skipped.
+	Passed Outcome = "passed"
+	// Failed means a check concluded with a failure, timeout, cancellation or startup failure.
+	Failed Outcome = "failed"
 )
 
 // Outcome classifies the check; only a successful completion counts as passed.

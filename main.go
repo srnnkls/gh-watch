@@ -1,3 +1,5 @@
+// Command gh-watch is a gh extension that watches pull requests, commits, branches and tags
+// and prints their state changes as JSON events.
 package main
 
 import (

@@ -1,3 +1,4 @@
+// Package poller drives a watch: it fetches a resource on an interval, diffs successive states into events, and decides when and how the watch ends.
 package poller
 
 import (
@@ -25,6 +26,7 @@ type FixedStrategy struct {
 	Duration time.Duration
 }
 
+// Interval returns the fixed Duration.
 func (s *FixedStrategy) Interval() time.Duration {
 	return s.Duration
 }
@@ -37,6 +39,7 @@ type AdaptiveStrategy struct {
 	Rand         func() float64 // in [0, 1); defaults to math/rand/v2
 }
 
+// Interval returns the next wait: Base or the server's poll interval, scaled up as quota runs low, plus jitter.
 func (s *AdaptiveStrategy) Interval() time.Duration {
 	d := s.Base
 	if s.PollInterval != nil {

@@ -1,3 +1,4 @@
+// Package commit fetches the CI state of a commit from GitHub.
 package commit
 
 import (
@@ -22,10 +23,12 @@ type RESTFetcher struct {
 	resolved map[string]string
 }
 
+// NewFetcher returns a RESTFetcher whose requests, check runs included, go through client.
 func NewFetcher(client *ghapi.Client) *RESTFetcher {
 	return &RESTFetcher{API: client, Checks: checks.Fetcher{API: client}}
 }
 
+// Fetch resolves ref to a commit SHA, once per ref, and returns that commit's checks.
 func (f *RESTFetcher) Fetch(owner, repo, ref string) (*State, error) {
 	sha, err := f.resolve(owner, repo, ref)
 	if err != nil {

@@ -1,3 +1,4 @@
+// Package pr fetches pull request state from GitHub.
 package pr
 
 import (
@@ -26,6 +27,7 @@ type HybridFetcher struct {
 	Checks  checks.Fetcher
 }
 
+// NewFetcher returns a HybridFetcher whose REST requests, check runs included, go through client.
 func NewFetcher(client *ghapi.Client) *HybridFetcher {
 	return &HybridFetcher{API: client, Checks: checks.Fetcher{API: client}}
 }
@@ -178,6 +180,7 @@ type restComment struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// Fetch returns the current state of pull request number in owner/repo, creating the GraphQL client on first use.
 func (f *HybridFetcher) Fetch(owner, repo string, number int) (*State, error) {
 	if f.GraphQL == nil {
 		client, err := api.DefaultGraphQLClient()

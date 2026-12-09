@@ -34,6 +34,7 @@ type State struct {
 	FetchedAt time.Time
 }
 
+// Review is a submitted pull request review.
 type Review struct {
 	ID          string
 	Author      string
@@ -43,6 +44,7 @@ type Review struct {
 	SubmittedAt time.Time
 }
 
+// Comment is a conversation comment on the pull request.
 type Comment struct {
 	ID        string
 	Author    string
@@ -63,6 +65,7 @@ type ReviewComment struct {
 	CreatedAt time.Time
 }
 
+// ReviewThread is a thread of inline review comments that can be resolved.
 type ReviewThread struct {
 	ID         string
 	IsResolved bool
@@ -83,6 +86,7 @@ type TimelineItem struct {
 	Reason    string
 }
 
+// CommitRef is a commit on the pull request branch.
 type CommitRef struct {
 	SHA         string
 	CommittedAt time.Time

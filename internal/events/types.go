@@ -1,3 +1,4 @@
+// Package events turns successive snapshots of a watched resource into state-change events.
 package events
 
 import "time"
@@ -5,6 +6,7 @@ import "time"
 // EventType identifies the kind of state change detected.
 type EventType string
 
+// Event types a watch emits; AnyEvent matches every type in --exit-on.
 const (
 	AnyEvent                EventType = "any"
 	InitialState            EventType = "initial-state"

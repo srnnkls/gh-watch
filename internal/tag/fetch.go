@@ -1,3 +1,4 @@
+// Package tag fetches a repository's most recent tags from GitHub.
 package tag
 
 import (
@@ -25,6 +26,7 @@ type GraphQLFetcher struct {
 	containsCache map[string]bool
 }
 
+// NewFetcher returns a Fetcher backed by the GitHub GraphQL and REST APIs.
 func NewFetcher() Fetcher {
 	return &GraphQLFetcher{containsCache: map[string]bool{}}
 }
@@ -49,6 +51,8 @@ type graphQLResponse struct {
 	} `json:"repository"`
 }
 
+// Fetch returns up to the 100 most recent tags of owner/repo, keeping those matching the glob match when it is set,
+// and, when contains is set, records whether each tag includes that commit.
 func (f *GraphQLFetcher) Fetch(owner, repo, match, contains string) (*State, error) {
 	client, err := api.DefaultGraphQLClient()
 	if err != nil {
