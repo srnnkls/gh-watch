@@ -2,17 +2,20 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/cli/go-gh/v2"
 	"github.com/cli/go-gh/v2/pkg/repository"
 	"github.com/justincampbell/gh-watch/internal/branch"
+	"github.com/justincampbell/gh-watch/internal/checks"
 	"github.com/justincampbell/gh-watch/internal/commit"
 	"github.com/justincampbell/gh-watch/internal/events"
 	"github.com/justincampbell/gh-watch/internal/excerpt"
@@ -24,11 +27,18 @@ import (
 	"github.com/spf13/cobra"
 )
 
+type options struct {
+	interval time.Duration
+	exit     bool
+	exitOn   []string
+	once     bool
+	timeout  time.Duration
+	repo     string
+}
+
 func main() {
 	var (
-		interval time.Duration
-		exit     bool
-		exitOn   []string
+		opts     options
 		tagMatch string
 		contains string
 	)
@@ -38,10 +48,14 @@ func main() {
 		Short: "Watch GitHub resources for state changes",
 	}
 
-	rootCmd.PersistentFlags().DurationVar(&interval, "interval", 60*time.Second, "Polling interval")
-	rootCmd.PersistentFlags().BoolVar(&exit, "exit", false, "Exit after any state change (shorthand for --exit-on any)")
-	rootCmd.PersistentFlags().StringSliceVar(&exitOn, "exit-on", nil, `Exit after specific event types (e.g. --exit-on ci-passed,ci-failed)`)
+	rootCmd.PersistentFlags().DurationVar(&opts.interval, "interval", 60*time.Second, "Polling interval")
+	rootCmd.PersistentFlags().BoolVar(&opts.exit, "exit", false, "Exit after any state change (shorthand for --exit-on any)")
+	rootCmd.PersistentFlags().StringSliceVar(&opts.exitOn, "exit-on", nil, `Exit after specific event types (e.g. --exit-on ci-passed,ci-failed)`)
+	rootCmd.PersistentFlags().BoolVar(&opts.once, "once", false, "Exit after the first event other than initial-state")
+	rootCmd.PersistentFlags().DurationVar(&opts.timeout, "timeout", 0, "Give up after this long and exit 124 (0: no timeout)")
+	rootCmd.PersistentFlags().StringVarP(&opts.repo, "repo", "R", "", "Repository as [HOST/]OWNER/REPO (default: current repository)")
 	rootCmd.SilenceUsage = true
+	rootCmd.SilenceErrors = true
 
 	prCmd := &cobra.Command{
 		Use:   "pr [<number>]",
@@ -49,13 +63,10 @@ func main() {
 		Long:  "Monitors a pull request, polling for changes and printing updates as they occur.",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			repo, err := repository.Current()
+			owner, repoName, err := resolveRepo(opts.repo)
 			if err != nil {
-				return fmt.Errorf("detecting repository: %w", err)
+				return err
 			}
-
-			owner := repo.Owner
-			repoName := repo.Name
 
 			var number int
 			if len(args) == 1 {
@@ -70,11 +81,6 @@ func main() {
 				}
 			}
 
-			writer := &output.Writer{JSON: os.Stdout}
-
-			ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
-			defer cancel()
-
 			client, err := ghapi.New()
 			if err != nil {
 				return err
@@ -82,22 +88,22 @@ func main() {
 			fetcher := pr.NewFetcher(client)
 			env := events.Env{Failures: excerpt.Fetcher{API: client, Owner: owner, Repo: repoName}.Failures}
 
-			return poller.Run(ctx, poller.Config[pr.State]{
+			return watch(opts, client, poller.Config[pr.State]{
 				Fetch: func() (*pr.State, error) {
 					return fetcher.Fetch(owner, repoName, number)
 				},
 				Diff: func(old, new *pr.State) []events.Event {
 					return events.DiffWith(old, new, env)
 				},
-				IsTerminal: func(e events.Event) bool {
-					return e.Event == events.PRMerged || e.Event == events.PRClosed
+				Terminal: func(s *pr.State) (poller.Verdict, bool) {
+					switch s.Status {
+					case "merged":
+						return poller.Verdict{Code: poller.ExitOK}, true
+					case "closed":
+						return poller.Verdict{Code: poller.ExitFailure}, true
+					}
+					return poller.Verdict{}, false
 				},
-				Strategy: &poller.AdaptiveStrategy{
-					Base:         interval,
-					PollInterval: client.PollInterval,
-				},
-				OnEvents: writer.WriteEvents,
-				ExitOn:   buildExitOnEvents(exit, exitOn),
 			})
 		},
 	}
@@ -117,18 +123,11 @@ func main() {
 				sha = parsed.sha
 			} else {
 				sha = args[0]
-				repo, err := repository.Current()
+				owner, repoName, err = resolveRepo(opts.repo)
 				if err != nil {
-					return fmt.Errorf("detecting repository: %w", err)
+					return err
 				}
-				owner = repo.Owner
-				repoName = repo.Name
 			}
-
-			writer := &output.Writer{JSON: os.Stdout}
-
-			ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
-			defer cancel()
 
 			client, err := ghapi.New()
 			if err != nil {
@@ -137,22 +136,22 @@ func main() {
 			fetcher := commit.NewFetcher(client)
 			env := events.Env{Failures: excerpt.Fetcher{API: client, Owner: owner, Repo: repoName}.Failures}
 
-			return poller.Run(ctx, poller.Config[commit.State]{
+			return watch(opts, client, poller.Config[commit.State]{
 				Fetch: func() (*commit.State, error) {
 					return fetcher.Fetch(owner, repoName, sha)
 				},
 				Diff: func(old, new *commit.State) []events.Event {
 					return events.DiffCommitWith(old, new, env)
 				},
-				IsTerminal: func(e events.Event) bool {
-					return e.Event == events.CIAllPassed || e.Event == events.CIFailed
+				Terminal: func(s *commit.State) (poller.Verdict, bool) {
+					switch checks.Aggregate(s.CheckRuns) {
+					case checks.Failed:
+						return poller.Verdict{Code: poller.ExitFailure}, true
+					case checks.Passed:
+						return poller.Verdict{Code: poller.ExitOK}, true
+					}
+					return poller.Verdict{}, false
 				},
-				Strategy: &poller.AdaptiveStrategy{
-					Base:         interval,
-					PollInterval: client.PollInterval,
-				},
-				OnEvents: writer.WriteEvents,
-				ExitOn:   buildExitOnEvents(exit, exitOn),
 			})
 		},
 	}
@@ -163,34 +162,18 @@ func main() {
 		Long:  "Monitors a branch, polling for new commits pushed to it.",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			repo, err := repository.Current()
+			owner, repoName, err := resolveRepo(opts.repo)
 			if err != nil {
-				return fmt.Errorf("detecting repository: %w", err)
+				return err
 			}
-
-			owner := repo.Owner
-			repoName := repo.Name
 			branchName := args[0]
-
-			writer := &output.Writer{JSON: os.Stdout}
-
-			ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
-			defer cancel()
-
 			fetcher := branch.NewFetcher()
 
-			return poller.Run(ctx, poller.Config[branch.State]{
+			return watch(opts, nil, poller.Config[branch.State]{
 				Fetch: func() (*branch.State, error) {
 					return fetcher.Fetch(owner, repoName, branchName)
 				},
-				Diff: func(old, new *branch.State) []events.Event {
-					return events.DiffBranch(old, new)
-				},
-				Strategy: &poller.FixedStrategy{
-					Duration: interval,
-				},
-				OnEvents: writer.WriteEvents,
-				ExitOn:   buildExitOnEvents(exit, exitOn),
+				Diff: events.DiffBranch,
 			})
 		},
 	}
@@ -204,33 +187,17 @@ func main() {
 			"a tag already exists).",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			repo, err := repository.Current()
+			owner, repoName, err := resolveRepo(opts.repo)
 			if err != nil {
-				return fmt.Errorf("detecting repository: %w", err)
+				return err
 			}
-
-			owner := repo.Owner
-			repoName := repo.Name
-
-			writer := &output.Writer{JSON: os.Stdout}
-
-			ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
-			defer cancel()
-
 			fetcher := tag.NewFetcher()
 
-			return poller.Run(ctx, poller.Config[tag.State]{
+			return watch(opts, nil, poller.Config[tag.State]{
 				Fetch: func() (*tag.State, error) {
 					return fetcher.Fetch(owner, repoName, tagMatch, contains)
 				},
-				Diff: func(old, new *tag.State) []events.Event {
-					return events.DiffTag(old, new)
-				},
-				Strategy: &poller.FixedStrategy{
-					Duration: interval,
-				},
-				OnEvents: writer.WriteEvents,
-				ExitOn:   buildExitOnEvents(exit, exitOn),
+				Diff: events.DiffTag,
 			})
 		},
 	}
@@ -242,9 +209,55 @@ func main() {
 	rootCmd.AddCommand(branchCmd)
 	rootCmd.AddCommand(tagCmd)
 
-	if err := rootCmd.Execute(); err != nil {
-		os.Exit(1)
+	os.Exit(exitCode(rootCmd.Execute()))
+}
+
+// watch runs the poller with the options shared by every command.
+func watch[S any](opts options, client *ghapi.Client, cfg poller.Config[S]) error {
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+
+	writer := &output.Writer{JSON: os.Stdout}
+	cfg.OnEvents = writer.WriteEvents
+	cfg.ExitOn = buildExitOnEvents(opts.exit, opts.exitOn)
+	cfg.Once = opts.once
+	cfg.Timeout = opts.timeout
+
+	strategy := &poller.AdaptiveStrategy{Base: opts.interval}
+	if client != nil {
+		strategy.PollInterval = client.PollInterval
 	}
+	cfg.Strategy = strategy
+
+	return poller.Run(ctx, cfg)
+}
+
+func exitCode(err error) int {
+	if err == nil {
+		return poller.ExitOK
+	}
+	var exitErr *poller.ExitError
+	if errors.As(err, &exitErr) {
+		if exitErr.Err != nil {
+			fmt.Fprintln(os.Stderr, "error:", exitErr.Err)
+		}
+		return exitErr.Code
+	}
+	fmt.Fprintln(os.Stderr, "error:", err)
+	return poller.ExitUsage
+}
+
+func resolveRepo(flag string) (owner, name string, err error) {
+	var repo repository.Repository
+	if flag != "" {
+		repo, err = repository.Parse(flag)
+	} else {
+		repo, err = repository.Current()
+	}
+	if err != nil {
+		return "", "", fmt.Errorf("detecting repository: %w", err)
+	}
+	return repo.Owner, repo.Name, nil
 }
 
 func buildExitOnEvents(exit bool, exitOn []string) []events.EventType {

@@ -79,9 +79,23 @@ gh watch tag --match 'v*' --contains abc1234
 
 | Flag | Description | Default |
 |------|-------------|---------|
+| `-R`, `--repo` | Repository as `[HOST/]OWNER/REPO` | current repository |
 | `--interval` | Polling interval | `60s` |
 | `--exit` | Exit after any state change | `false` |
 | `--exit-on` | Exit after specific event types (comma-separated) | |
+| `--once` | Exit after the first event other than `initial-state` | `false` |
+| `--timeout` | Give up after this duration (e.g. `30m`) and exit 124 | none |
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | The watched condition ended well: `ci-passed` for `commit`, `pr-merged` for `pr`, or an `--exit`/`--exit-on`/`--once` event other than those below |
+| `1` | It ended badly: `ci-failed` for `commit`, `pr-closed` (closed without merging) for `pr`, or `ci-failed`/`pr-closed` as the `--exit`/`--exit-on`/`--once` event |
+| `2` | Bad arguments, or the resource cannot be read (not found, no permission, not authenticated) |
+| `3` | GitHub stayed unreachable after retrying (see [Errors](#errors)) |
+| `124` | `--timeout` elapsed (while a merged or closed PR is still being watched, its own code is used instead) |
+| `130` | Interrupted (SIGINT or SIGTERM) |
 
 ### Examples
 
@@ -113,6 +127,13 @@ Watch a commit's CI from another repo:
 
 ```
 gh watch commit https://github.com/owner/repo/commit/abc1234
+gh watch commit abc1234 -R owner/repo
+```
+
+Watch CI after pushing straight to main, giving up after 30 minutes:
+
+```
+git push && gh watch commit "$(git rev-parse HEAD)" --timeout 30m
 ```
 
 Wait for a release tag that includes a merged commit, then exit:
@@ -187,7 +208,7 @@ Transient GitHub failures are retried automatically with jittered exponential ba
 - Network errors, DNS failures, and request timeouts
 - Truncated or non-JSON response bodies
 
-Retries and recovery are logged to **stderr** so the JSON event stream on stdout stays clean. Everything else — 401, 404, genuine 403 permission errors, invalid arguments — exits non-zero immediately.
+Retries and recovery are logged to **stderr** so the JSON event stream on stdout stays clean. When the retry budget runs out, the watch exits 3. Everything else — 401, 404, genuine 403 permission errors, invalid arguments — exits 2 immediately.
 
 ## Development
 

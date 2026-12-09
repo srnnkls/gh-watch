@@ -33,3 +33,12 @@ type Event struct {
 	Actor   string                 `json:"actor,omitempty"`
 	Details map[string]interface{} `json:"details"`
 }
+
+// ExitCode is the exit code when e ends a watch: 1 for outcomes that did not end well, else 0.
+func ExitCode(e Event) int {
+	switch e.Event {
+	case CIFailed, PRClosed:
+		return 1
+	}
+	return 0
+}

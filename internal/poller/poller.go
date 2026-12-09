@@ -40,14 +40,26 @@ func (s *AdaptiveStrategy) Interval() time.Duration {
 	return d
 }
 
+// Verdict is the exit code a watch ends with once its resource reached a terminal state, and when.
+type Verdict struct {
+	Code     int
+	Deadline time.Time // zero exits right away; later keeps watching until then
+}
+
 // Config configures the poller for any watchable resource type S.
 type Config[S any] struct {
-	Fetch      func() (*S, error)
-	Diff       func(old, new *S) []events.Event
-	IsTerminal func(events.Event) bool
-	Strategy   Strategy
-	OnEvents   func([]events.Event)
-	ExitOn     []events.EventType
+	Fetch    func() (*S, error)
+	Diff     func(old, new *S) []events.Event
+	Terminal func(*S) (Verdict, bool)
+	Strategy Strategy
+	OnEvents func([]events.Event)
+	ExitOn   []events.EventType
+
+	// Once exits after the first event other than initial-state.
+	Once bool
+
+	// Timeout ends the watch with ExitTimeout, or with a pending Verdict's code; zero means none.
+	Timeout time.Duration
 
 	// RetryBudget caps the total wall-clock time spent retrying transient
 	// errors per poll. Zero uses the default (30 minutes).
@@ -58,14 +70,38 @@ type Config[S any] struct {
 	RetryNotifyOut io.Writer
 }
 
-// Run polls for state changes until the context is cancelled or a terminal event occurs.
+// Run polls until cancelled, terminal, told to exit, or timed out; it returns nil or an *ExitError.
 func Run[S any](ctx context.Context, cfg Config[S]) error {
+	pollCtx := ctx
+	if cfg.Timeout > 0 {
+		var cancel context.CancelFunc
+		pollCtx, cancel = context.WithTimeout(ctx, cfg.Timeout)
+		defer cancel()
+	}
+
 	var lastState *S
+	var pending *Verdict
+
+	stopped := func() error {
+		if ctx.Err() != nil {
+			return exit(ExitInterrupted, nil)
+		}
+		if pending != nil {
+			return exit(pending.Code, nil)
+		}
+		return exit(ExitTimeout, nil)
+	}
 
 	for {
-		state, err := fetchWithRetry(ctx, cfg.Fetch, cfg.RetryBudget, cfg.RetryNotifyOut)
+		state, err := fetchWithRetry(pollCtx, cfg.Fetch, cfg.RetryBudget, cfg.RetryNotifyOut)
 		if err != nil {
-			return err
+			if pollCtx.Err() != nil {
+				return stopped()
+			}
+			if retry.IsTransient(err) {
+				return exit(ExitUnreachable, err)
+			}
+			return exit(ExitUsage, err)
 		}
 
 		detected := cfg.Diff(lastState, state)
@@ -79,20 +115,33 @@ func Run[S any](ctx context.Context, cfg Config[S]) error {
 			if e.Event == events.InitialState {
 				continue
 			}
-			if cfg.IsTerminal != nil && cfg.IsTerminal(e) {
-				return nil
+			if cfg.Once {
+				return exit(events.ExitCode(e), nil)
 			}
 			for _, exitOn := range cfg.ExitOn {
 				if exitOn == events.AnyEvent || e.Event == exitOn {
-					return nil
+					return exit(events.ExitCode(e), nil)
 				}
 			}
 		}
 
+		wait := cfg.Strategy.Interval()
+		pending = nil
+		if cfg.Terminal != nil {
+			if v, ok := cfg.Terminal(state); ok {
+				left := time.Until(v.Deadline)
+				if left <= 0 {
+					return exit(v.Code, nil)
+				}
+				pending = &v
+				wait = min(wait, left)
+			}
+		}
+
 		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(cfg.Strategy.Interval()):
+		case <-pollCtx.Done():
+			return stopped()
+		case <-time.After(wait):
 		}
 	}
 }

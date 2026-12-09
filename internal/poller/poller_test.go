@@ -97,8 +97,12 @@ func TestRunGivesUpWhenBudgetIsExhausted(t *testing.T) {
 	defer cancel()
 
 	var httpErr *api.HTTPError
-	if err := Run(ctx, cfg); !errors.As(err, &httpErr) || httpErr.StatusCode != 503 {
+	err := Run(ctx, cfg)
+	if !errors.As(err, &httpErr) || httpErr.StatusCode != 503 {
 		t.Errorf("expected 503 HTTPError once the budget ran out, got %v", err)
+	}
+	if code(err) != ExitUnreachable {
+		t.Errorf("expected exit code %d, got %d", ExitUnreachable, code(err))
 	}
 }
 
