@@ -4,14 +4,15 @@ import "time"
 
 // Kinds of CheckRun sources.
 const (
-	KindCheckRun = "check-run"
-	KindStatus   = "status"
+	KindCheckRun    = "check-run"
+	KindStatus      = "status"
+	KindWorkflowRun = "workflow-run"
 )
 
 // CheckRun represents a CI check or status context on a commit.
 type CheckRun struct {
 	ID         int64
-	Kind       string // KindCheckRun or KindStatus
+	Kind       string // KindCheckRun, KindStatus or KindWorkflowRun
 	App        string // slug of the GitHub App that created a check run, e.g. "github-actions"
 	SuiteID    int64
 	Name       string
@@ -150,4 +151,27 @@ type Failure struct {
 	Step         string   `json:"step,omitempty"`
 	Excerpt      []string `json:"excerpt,omitempty"`
 	ExcerptError string   `json:"excerpt_error,omitempty"`
+}
+
+// SettleQuiet is how long no check may have been running before the checks count as settled.
+const SettleQuiet = 30 * time.Second
+
+// Settled reports the outcome once no check has run for SettleQuiet as of now.
+func Settled(runs []CheckRun, now time.Time) (Outcome, bool) {
+	if len(runs) == 0 {
+		return "", false
+	}
+	var last time.Time
+	for _, c := range runs {
+		if c.Outcome() == Running {
+			return "", false
+		}
+		if c.CompletedAt.After(last) {
+			last = c.CompletedAt
+		}
+	}
+	if now.Sub(last) < SettleQuiet {
+		return "", false
+	}
+	return Aggregate(runs), true
 }

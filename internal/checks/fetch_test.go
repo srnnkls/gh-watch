@@ -21,6 +21,18 @@ func TestFetchMergesCheckRunsAndStatuses(t *testing.T) {
 			_, _ = io.WriteString(w, `{"state":"pending","statuses":[
 				{"id":3,"context":"ci/external","state":"error","target_url":"https://example.com/ext","updated_at":"2026-01-01T00:01:00Z"}
 			]}`)
+		case "/repos/o/r/actions/runs":
+			if r.URL.Query().Get("head_sha") != "abc" {
+				t.Errorf("expected runs filtered by head_sha, got %q", r.URL.RawQuery)
+			}
+			_, _ = io.WriteString(w, `{"workflow_runs":[
+				{"id":10,"name":"CI","status":"completed","conclusion":"failure","check_suite_id":9},
+				{"id":11,"name":"Bot PR","status":"completed","conclusion":"action_required","check_suite_id":12,"updated_at":"2026-01-01T00:02:00Z"},
+				{"id":12,"name":"Deploy","status":"waiting","check_suite_id":13},
+				{"id":13,"name":"Late","status":"queued","check_suite_id":14},
+				{"id":14,"name":"Done","status":"completed","conclusion":"success","check_suite_id":15},
+				{"id":15,"name":"Broken YAML","status":"completed","conclusion":"startup_failure","check_suite_id":16}
+			]}`)
 		default:
 			http.NotFound(w, r)
 		}
@@ -31,8 +43,14 @@ func TestFetchMergesCheckRunsAndStatuses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	if len(runs) != 3 {
-		t.Fatalf("expected 3 checks, got %+v", runs)
+	if len(runs) != 7 {
+		t.Fatalf("expected 7 checks, got %+v", runs)
+	}
+	wantWorkflows := map[string]Outcome{"Bot PR": Waiting, "Deploy": Waiting, "Late": Running, "Broken YAML": Failed}
+	for _, c := range runs[3:] {
+		if c.Kind != KindWorkflowRun || wantWorkflows[c.Name] != c.Outcome() {
+			t.Errorf("unexpected workflow check %+v (outcome %s)", c, c.Outcome())
+		}
 	}
 
 	lint, test, ext := runs[0], runs[1], runs[2]

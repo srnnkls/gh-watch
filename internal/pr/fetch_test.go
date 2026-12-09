@@ -52,6 +52,7 @@ func TestFetchCombinesGraphQLAndREST(t *testing.T) {
 		"/graphql":                            `{"data":{"repository":{"pullRequest":{"number":7,"title":"T","state":"OPEN","mergeable":"MERGEABLE","headRefOid":"head1"}}}}`,
 		"/repos/o/r/commits/head1/check-runs": `{"check_runs":[{"id":1,"name":"test","status":"completed","conclusion":"success"}]}`,
 		"/repos/o/r/commits/head1/status":     `{"statuses":[]}`,
+		"/repos/o/r/actions/runs":             `{"workflow_runs":[]}`,
 		"/repos/o/r/pulls/7/reviews":          `[{"id":11,"user":{"login":"alice"},"state":"APPROVED","submitted_at":"2026-01-01T00:00:00Z"},{"id":12,"user":{"login":"me"},"state":"PENDING"}]`,
 		"/repos/o/r/issues/7/comments":        `[{"id":21,"user":{"login":"bob"},"body":"hi","created_at":"2026-01-01T00:00:00Z"}]`,
 	})

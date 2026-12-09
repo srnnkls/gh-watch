@@ -40,7 +40,18 @@ type restStatus struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-// Fetch returns the latest check run per name and the latest status per context on sha.
+type restWorkflowRun struct {
+	ID           int64     `json:"id"`
+	Name         string    `json:"name"`
+	Status       string    `json:"status"`
+	Conclusion   *string   `json:"conclusion"`
+	CheckSuiteID int64     `json:"check_suite_id"`
+	HTMLURL      string    `json:"html_url"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+// Fetch returns the latest check run per name, the latest status per context, and workflow runs without check runs on sha.
 func (f Fetcher) Fetch(owner, repo, sha string) ([]CheckRun, error) {
 	var runs []CheckRun
 
@@ -76,7 +87,58 @@ func (f Fetcher) Fetch(owner, repo, sha string) ([]CheckRun, error) {
 		return nil, fmt.Errorf("listing commit statuses: %w", err)
 	}
 
+	suites := make(map[int64]bool)
+	for _, r := range runs {
+		suites[r.SuiteID] = true
+	}
+	err = f.API.GetAll(fmt.Sprintf("repos/%s/%s/actions/runs?head_sha=%s&per_page=100", owner, repo, sha), func(body []byte) error {
+		var page struct {
+			WorkflowRuns []restWorkflowRun `json:"workflow_runs"`
+		}
+		if err := json.Unmarshal(body, &page); err != nil {
+			return err
+		}
+		for _, w := range page.WorkflowRuns {
+			if c, ok := w.toCheckRun(); ok && !suites[w.CheckSuiteID] {
+				runs = append(runs, c)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("listing workflow runs: %w", err)
+	}
+
 	return runs, nil
+}
+
+// toCheckRun covers a workflow run that has no jobs: queued, awaiting approval, or failed to start.
+func (w restWorkflowRun) toCheckRun() (CheckRun, bool) {
+	c := CheckRun{
+		ID:        w.ID,
+		Kind:      KindWorkflowRun,
+		SuiteID:   w.CheckSuiteID,
+		Name:      w.Name,
+		Status:    strings.ToUpper(w.Status),
+		URL:       w.HTMLURL,
+		StartedAt: w.CreatedAt,
+	}
+	conclusion := ""
+	if w.Conclusion != nil {
+		conclusion = *w.Conclusion
+	}
+	switch w.Status {
+	case "waiting", "action_required":
+		c.Status = "WAITING"
+		c.CompletedAt = w.UpdatedAt
+	case "completed":
+		if conclusion == "success" || conclusion == "neutral" || conclusion == "skipped" {
+			return CheckRun{}, false
+		}
+		c.Conclusion = strings.ToUpper(conclusion)
+		c.CompletedAt = w.UpdatedAt
+	}
+	return c, true
 }
 
 func (r restCheckRun) toCheckRun() CheckRun {

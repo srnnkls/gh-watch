@@ -47,7 +47,10 @@ func DiffWith(old, new *pr.State, env Env) []Event {
 		return events
 	}
 
-	events = append(events, diffCI(old.HeadSHA, old.CheckRuns, new.HeadSHA, new.CheckRuns, env)...)
+	events = append(events, diffChecks(
+		ciSnapshot{SHA: old.HeadSHA, Checks: old.CheckRuns, At: old.FetchedAt},
+		ciSnapshot{SHA: new.HeadSHA, Checks: new.CheckRuns, At: new.FetchedAt},
+		env)...)
 
 	seenReviews := idSet(old.Reviews, func(r pr.Review) string { return r.ID })
 	for _, review := range new.Reviews {

@@ -20,7 +20,10 @@ func DiffCommitWith(old, new *commit.State, env Env) []Event {
 		return append([]Event{commitInitialStateEvent(new, env.now())}, diffCI("", nil, new.SHA, new.CheckRuns, env)...)
 	}
 
-	return diffCI(old.SHA, old.CheckRuns, new.SHA, new.CheckRuns, env)
+	return diffChecks(
+		ciSnapshot{SHA: old.SHA, Checks: old.CheckRuns, At: old.FetchedAt},
+		ciSnapshot{SHA: new.SHA, Checks: new.CheckRuns, At: new.FetchedAt},
+		env)
 }
 
 func commitInitialStateEvent(state *commit.State, now time.Time) Event {

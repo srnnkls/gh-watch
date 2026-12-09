@@ -1,6 +1,9 @@
 package checks
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestOutcome(t *testing.T) {
 	tests := []struct {
@@ -70,5 +73,33 @@ func TestSummarize(t *testing.T) {
 	want := Summary{Total: 4, Passed: 1, Failed: 1, Pending: 1, Waiting: 1}
 	if s != want {
 		t.Errorf("Summarize = %+v, want %+v", s, want)
+	}
+}
+
+func TestSettled(t *testing.T) {
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	done := func(conclusion string, ago time.Duration) CheckRun {
+		return CheckRun{Status: "COMPLETED", Conclusion: conclusion, CompletedAt: now.Add(-ago)}
+	}
+	tests := []struct {
+		name    string
+		runs    []CheckRun
+		want    Outcome
+		settled bool
+	}{
+		{"no checks", nil, "", false},
+		{"still running", []CheckRun{done("SUCCESS", time.Hour), {Status: "IN_PROGRESS"}}, "", false},
+		{"completed too recently", []CheckRun{done("SUCCESS", time.Hour), done("FAILURE", 10*time.Second)}, "", false},
+		{"quiet and passed", []CheckRun{done("SUCCESS", time.Minute), done("SKIPPED", 2*time.Minute)}, Passed, true},
+		{"quiet and failed", []CheckRun{done("SUCCESS", time.Minute), done("FAILURE", 31*time.Second)}, Failed, true},
+		{"quiet and waiting", []CheckRun{done("SUCCESS", time.Minute), {Status: "WAITING"}}, Waiting, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := Settled(tt.runs, now)
+			if got != tt.want || ok != tt.settled {
+				t.Errorf("Settled = %q, %v; want %q, %v", got, ok, tt.want, tt.settled)
+			}
+		})
 	}
 }

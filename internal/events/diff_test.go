@@ -10,7 +10,7 @@ import (
 
 func TestDiff_NilOld_OpenPR(t *testing.T) {
 	state := &pr.State{Number: 1, Title: "Test PR", Status: "open"}
-	events := Diff(nil, state)
+	events := aggregate(Diff(nil, state))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 initial-state event, got %d", len(events))
 	}
@@ -33,7 +33,7 @@ func TestDiff_NilOld_InitialStateWithChecks(t *testing.T) {
 			{Author: "alice", State: "APPROVED"},
 		},
 	}
-	events := Diff(nil, state)
+	events := aggregate(Diff(nil, state))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -54,7 +54,7 @@ func TestDiff_NilOld_InitialStateWithChecks(t *testing.T) {
 
 func TestDiff_NilOld_MergedPR(t *testing.T) {
 	state := &pr.State{Number: 1, Status: "merged"}
-	events := Diff(nil, state)
+	events := aggregate(Diff(nil, state))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -65,7 +65,7 @@ func TestDiff_NilOld_MergedPR(t *testing.T) {
 
 func TestDiff_NilOld_ClosedPR(t *testing.T) {
 	state := &pr.State{Number: 1, Status: "closed"}
-	events := Diff(nil, state)
+	events := aggregate(Diff(nil, state))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -77,7 +77,7 @@ func TestDiff_NilOld_ClosedPR(t *testing.T) {
 func TestDiff_PRMerged(t *testing.T) {
 	old := &pr.State{Number: 1, Status: "open"}
 	new := &pr.State{Number: 1, Status: "merged"}
-	events := Diff(old, new)
+	events := aggregate(Diff(old, new))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -89,7 +89,7 @@ func TestDiff_PRMerged(t *testing.T) {
 func TestDiff_PRClosed(t *testing.T) {
 	old := &pr.State{Number: 1, Status: "open"}
 	new := &pr.State{Number: 1, Status: "closed"}
-	events := Diff(old, new)
+	events := aggregate(Diff(old, new))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -113,7 +113,7 @@ func TestDiff_CIAllPassed(t *testing.T) {
 			{Name: "test", Status: "COMPLETED", Conclusion: "SUCCESS"},
 		},
 	}
-	events := Diff(old, new)
+	events := aggregate(Diff(old, new))
 
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
@@ -140,7 +140,7 @@ func TestDiff_CIFailed_Immediate(t *testing.T) {
 			{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE", URL: "https://example.com/lint"},
 		},
 	}
-	events := Diff(old, new)
+	events := aggregate(Diff(old, new))
 
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event (immediate ci-failed), got %d", len(events))
@@ -170,7 +170,7 @@ func TestDiff_CIFailed_NotReEmittedWhenFailureAlreadyReported(t *testing.T) {
 			{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE"},
 		},
 	}
-	events := Diff(old, new)
+	events := aggregate(Diff(old, new))
 
 	if len(events) != 0 {
 		t.Fatalf("expected no events once the failure was reported, got %v", events)
@@ -181,7 +181,7 @@ func TestDiff_CIReportedAgainForNewHead(t *testing.T) {
 	failed := []checks.CheckRun{{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE"}}
 	old := &pr.State{Number: 1, Status: "open", HeadSHA: "aaa", CheckRuns: failed}
 	new := &pr.State{Number: 1, Status: "open", HeadSHA: "bbb", CheckRuns: failed}
-	events := Diff(old, new)
+	events := aggregate(Diff(old, new))
 	if len(events) != 1 || events[0].Event != CIFailed {
 		t.Fatalf("expected ci-failed for the new head, got %v", events)
 	}
@@ -204,7 +204,7 @@ func TestDiff_CIFailed_NotReEmittedWhenAlreadyAllComplete(t *testing.T) {
 			{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE"},
 		},
 	}
-	events := Diff(old, new)
+	events := aggregate(Diff(old, new))
 
 	if len(events) != 0 {
 		t.Errorf("expected no events when all checks were already complete, got %d", len(events))
@@ -224,7 +224,7 @@ func TestDiff_ReviewSubmitted(t *testing.T) {
 			{ID: "7", Author: "alice", State: "APPROVED", Body: "LGTM!"},
 		},
 	}
-	events := Diff(old, new)
+	events := aggregate(Diff(old, new))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -249,7 +249,7 @@ func TestDiff_CommentAdded(t *testing.T) {
 			{ID: "1", Author: "bob", Body: "Nice work!"},
 		},
 	}
-	events := Diff(old, new)
+	events := aggregate(Diff(old, new))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -261,7 +261,7 @@ func TestDiff_CommentAdded(t *testing.T) {
 func TestDiff_MergeConflictChanged(t *testing.T) {
 	old := &pr.State{Number: 1, Status: "open", Mergeable: "MERGEABLE"}
 	new := &pr.State{Number: 1, Status: "open", Mergeable: "CONFLICTING"}
-	events := Diff(old, new)
+	events := aggregate(Diff(old, new))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -273,7 +273,7 @@ func TestDiff_MergeConflictChanged(t *testing.T) {
 func TestDiff_MergeConflictIgnoredWhenUnknown(t *testing.T) {
 	old := &pr.State{Number: 1, Status: "open", Mergeable: "UNKNOWN"}
 	new := &pr.State{Number: 1, Status: "open", Mergeable: "MERGEABLE"}
-	events := Diff(old, new)
+	events := aggregate(Diff(old, new))
 	if len(events) != 0 {
 		t.Errorf("expected no events when transitioning from UNKNOWN, got %d", len(events))
 	}
@@ -282,7 +282,7 @@ func TestDiff_MergeConflictIgnoredWhenUnknown(t *testing.T) {
 func TestDiff_MergeQueueEntered(t *testing.T) {
 	old := &pr.State{Number: 1, Status: "open", InMergeQueue: false}
 	new := &pr.State{Number: 1, Status: "open", InMergeQueue: true, MergeQueueState: "QUEUED", MergeQueuePosition: 3}
-	events := Diff(old, new)
+	events := aggregate(Diff(old, new))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -297,7 +297,7 @@ func TestDiff_MergeQueueEntered(t *testing.T) {
 func TestDiff_MergeQueueStatusChanged(t *testing.T) {
 	old := &pr.State{Number: 1, Status: "open", InMergeQueue: true, MergeQueueState: "AWAITING_CHECKS", MergeQueuePosition: 1}
 	new := &pr.State{Number: 1, Status: "open", InMergeQueue: true, MergeQueueState: "UNMERGEABLE", MergeQueuePosition: 1}
-	events := Diff(old, new)
+	events := aggregate(Diff(old, new))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -312,7 +312,7 @@ func TestDiff_MergeQueueStatusChanged(t *testing.T) {
 func TestDiff_MergeQueueRemoved(t *testing.T) {
 	old := &pr.State{Number: 1, Status: "open", InMergeQueue: true, MergeQueueState: "UNMERGEABLE"}
 	new := &pr.State{Number: 1, Status: "open", InMergeQueue: false}
-	events := Diff(old, new)
+	events := aggregate(Diff(old, new))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -328,7 +328,7 @@ func TestDiff_MergeQueueRemovedNotEmittedOnMerge(t *testing.T) {
 	// A PR that leaves the queue by merging must report pr-merged only, never merge-queue-removed.
 	old := &pr.State{Number: 1, Status: "open", InMergeQueue: true, MergeQueueState: "MERGEABLE"}
 	new := &pr.State{Number: 1, Status: "merged", InMergeQueue: false}
-	events := Diff(old, new)
+	events := aggregate(Diff(old, new))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -339,7 +339,7 @@ func TestDiff_MergeQueueRemovedNotEmittedOnMerge(t *testing.T) {
 
 func TestDiff_NilOld_InMergeQueue(t *testing.T) {
 	state := &pr.State{Number: 7, Title: "Queued PR", Status: "open", InMergeQueue: true, MergeQueueState: "QUEUED", MergeQueuePosition: 2}
-	events := Diff(nil, state)
+	events := aggregate(Diff(nil, state))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -393,7 +393,7 @@ func TestDiff_MultipleNewReviews(t *testing.T) {
 			{ID: "3", Author: "carol", State: "CHANGES_REQUESTED"},
 		},
 	}
-	events := Diff(old, new)
+	events := aggregate(Diff(old, new))
 	if len(events) != 2 {
 		t.Fatalf("expected 2 events, got %d", len(events))
 	}
@@ -429,7 +429,7 @@ func TestDiff_StableIDs(t *testing.T) {
 		Comments:  []pr.Comment{{ID: "1", Author: "bob"}, {ID: "2", Author: "carol"}},
 	}
 
-	first, second := Diff(old, new), Diff(old, new)
+	first, second := aggregate(Diff(old, new)), aggregate(Diff(old, new))
 	if len(first) != 4 {
 		t.Fatalf("expected 4 events, got %v", first)
 	}
@@ -469,11 +469,11 @@ func TestDiff_CIFailedAgainAfterRerun(t *testing.T) {
 		CheckRuns: []checks.CheckRun{{ID: 1, Name: "test", Status: "COMPLETED", Conclusion: "FAILURE"}}}
 	new := &pr.State{Number: 1, Status: "open", HeadSHA: "abc",
 		CheckRuns: []checks.CheckRun{{ID: 2, Name: "test", Status: "COMPLETED", Conclusion: "FAILURE"}}}
-	events := Diff(old, new)
+	events := aggregate(Diff(old, new))
 	if len(events) != 1 || events[0].Event != CIFailed {
 		t.Fatalf("expected ci-failed for the re-run, got %v", events)
 	}
-	if events[0].ID == Diff(&pr.State{Number: 1, Status: "open", HeadSHA: "abc"}, old)[0].ID {
+	if events[0].ID == aggregate(Diff(&pr.State{Number: 1, Status: "open", HeadSHA: "abc"}, old))[0].ID {
 		t.Errorf("expected a re-run failure to get a new id")
 	}
 }

@@ -23,6 +23,8 @@ func TestFetchResolvesShortSHAOnce(t *testing.T) {
 			_, _ = io.WriteString(w, `{"check_runs":[{"id":1,"name":"test","status":"queued"}]}`)
 		case "/repos/o/r/commits/abcdef0123456789/status":
 			_, _ = io.WriteString(w, `{"statuses":[]}`)
+		case "/repos/o/r/actions/runs":
+			_, _ = io.WriteString(w, `{"workflow_runs":[]}`)
 		default:
 			http.NotFound(w, r)
 		}

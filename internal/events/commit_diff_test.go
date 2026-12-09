@@ -10,7 +10,7 @@ import (
 
 func TestDiffCommit_NilOld_NoChecks(t *testing.T) {
 	state := &commit.State{SHA: "abc1234567890"}
-	events := DiffCommit(nil, state)
+	events := aggregate(DiffCommit(nil, state))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -30,7 +30,7 @@ func TestDiffCommit_NilOld_WithChecks(t *testing.T) {
 			{Name: "lint", Status: "IN_PROGRESS", Conclusion: ""},
 		},
 	}
-	events := DiffCommit(nil, state)
+	events := aggregate(DiffCommit(nil, state))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -59,7 +59,7 @@ func TestDiffCommit_CIAllPassed(t *testing.T) {
 			{Name: "test", Status: "COMPLETED", Conclusion: "SUCCESS"},
 		},
 	}
-	events := DiffCommit(old, new)
+	events := aggregate(DiffCommit(old, new))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -83,7 +83,7 @@ func TestDiffCommit_CIFailed_Immediate(t *testing.T) {
 			{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE", URL: "https://example.com/lint"},
 		},
 	}
-	events := DiffCommit(old, new)
+	events := aggregate(DiffCommit(old, new))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -110,7 +110,7 @@ func TestDiffCommit_CIFailed_NotReEmittedWhenFailureAlreadyReported(t *testing.T
 			{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE"},
 		},
 	}
-	if events := DiffCommit(old, new); len(events) != 0 {
+	if events := aggregate(DiffCommit(old, new)); len(events) != 0 {
 		t.Fatalf("expected no events once the failure was reported, got %v", events)
 	}
 }
@@ -174,7 +174,7 @@ func TestDiffCommit_FailFast(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := DiffCommit(&commit.State{SHA: "abc", CheckRuns: running}, &commit.State{SHA: "abc", CheckRuns: tt.new})
+			got := aggregate(DiffCommit(&commit.State{SHA: "abc", CheckRuns: running}, &commit.State{SHA: "abc", CheckRuns: tt.new}))
 			if len(got) != len(tt.want) {
 				t.Fatalf("expected %v, got %v", tt.want, got)
 			}
@@ -196,7 +196,7 @@ func TestDiffCommit_SecondFailureNotReEmitted(t *testing.T) {
 		{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE"},
 		{Name: "test", Status: "COMPLETED", Conclusion: "FAILURE"},
 	}}
-	if got := DiffCommit(old, new); len(got) != 0 {
+	if got := aggregate(DiffCommit(old, new)); len(got) != 0 {
 		t.Errorf("expected no ci-failed for a second failure, got %v", got)
 	}
 }
@@ -223,10 +223,10 @@ func TestDiffCommit_NilOld_VerdictAlreadyReached(t *testing.T) {
 }
 
 func TestDiffCommit_CIFailedListsEveryFailure(t *testing.T) {
-	got := DiffCommit(&commit.State{SHA: "abc"}, &commit.State{SHA: "abc", CheckRuns: []checks.CheckRun{
+	got := aggregate(DiffCommit(&commit.State{SHA: "abc"}, &commit.State{SHA: "abc", CheckRuns: []checks.CheckRun{
 		{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE", URL: "https://example.com/lint"},
 		{Name: "test", Status: "COMPLETED", Conclusion: "TIMED_OUT", URL: "https://example.com/test"},
-	}})
+	}}))
 	if len(got) != 1 {
 		t.Fatalf("expected 1 event, got %v", got)
 	}
@@ -267,7 +267,7 @@ func TestDiffCommit_NotReEmittedWhenAlreadyAllComplete(t *testing.T) {
 			{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE"},
 		},
 	}
-	events := DiffCommit(old, new)
+	events := aggregate(DiffCommit(old, new))
 	if len(events) != 0 {
 		t.Errorf("expected no events when all checks were already complete, got %d", len(events))
 	}
@@ -280,7 +280,7 @@ func TestDiffCommit_ShortSHAInSummary(t *testing.T) {
 			{Name: "test", Status: "IN_PROGRESS"},
 		},
 	}
-	events := DiffCommit(nil, state)
+	events := aggregate(DiffCommit(nil, state))
 	if len(events) != 1 {
 		t.Fatalf("expected 1 event, got %d", len(events))
 	}
@@ -306,7 +306,7 @@ func TestDiffCommit_CIFailedOrdersByCompletionAndUsesFailures(t *testing.T) {
 		return out
 	}}
 
-	got := DiffCommitWith(&commit.State{SHA: "abc"}, new, env)
+	got := aggregate(DiffCommitWith(&commit.State{SHA: "abc"}, new, env))
 	if len(got) != 1 || got[0].Summary != "CI failed: lint (+1 more)" {
 		t.Fatalf("expected the earliest failure first, got %v", got)
 	}

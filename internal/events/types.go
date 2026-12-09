@@ -10,6 +10,8 @@ const (
 	InitialState            EventType = "initial-state"
 	CIAllPassed             EventType = "ci-passed"
 	CIFailed                EventType = "ci-failed"
+	Check                   EventType = "check"
+	ChecksSettled           EventType = "checks-settled"
 	ReviewSubmitted         EventType = "review-submitted"
 	CommentAdded            EventType = "comment-added"
 	MergeConflictChanged    EventType = "merge-conflict-changed"
@@ -39,6 +41,10 @@ func ExitCode(e Event) int {
 	switch e.Event {
 	case CIFailed, PRClosed:
 		return 1
+	case ChecksSettled:
+		if e.Details["outcome"] == "failed" {
+			return 1
+		}
 	}
 	return 0
 }

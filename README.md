@@ -91,7 +91,7 @@ gh watch tag --match 'v*' --contains abc1234
 | Code | Meaning |
 |------|---------|
 | `0` | The watched condition ended well: `ci-passed` for `commit`, `pr-merged` for `pr`, or an `--exit`/`--exit-on`/`--once` event other than those below |
-| `1` | It ended badly: `ci-failed` for `commit`, `pr-closed` (closed without merging) for `pr`, or `ci-failed`/`pr-closed` as the `--exit`/`--exit-on`/`--once` event |
+| `1` | It ended badly: `ci-failed` for `commit`, `pr-closed` (closed without merging) for `pr`, or `ci-failed`, `pr-closed` or a `failed` `checks-settled` as the `--exit`/`--exit-on`/`--once` event |
 | `2` | Bad arguments, or the resource cannot be read (not found, no permission, not authenticated) |
 | `3` | GitHub stayed unreachable after retrying (see [Errors](#errors)) |
 | `124` | `--timeout` elapsed (while a merged or closed PR is still being watched, its own code is used instead) |
@@ -174,6 +174,8 @@ The first event emitted is always `initial-state` — a snapshot of the resource
 | `initial-state` | Snapshot of current state (always first, never triggers `--exit` or `--exit-on`) |
 | `ci-passed` | Every check on the head commit completed with `success`, `skipped` or `neutral`; queued, running and waiting checks never count as passed |
 | `ci-failed` | A check on the head commit concluded `failure`, `timed_out`, `cancelled` or `startup_failure`; emitted on the first failure without waiting for the remaining checks, and once per head commit (again after a re-run fails anew) |
+| `check` | A check run, commit status or check-less workflow run changed outcome; `details.outcome` is `running`, `waiting` (awaiting approval or environment protection, `action_required`), `passed` or `failed` |
+| `checks-settled` | No check on the head commit has been running for 30s; `details.outcome` is `failed`, `waiting` or `passed`. Fires again after a re-run or for a new head commit |
 | `review-submitted` | A review was submitted |
 | `comment-added` | A new comment was posted |
 | `merge-conflict-changed` | The PR's mergeable state changed |
@@ -184,6 +186,8 @@ The first event emitted is always `initial-state` — a snapshot of the resource
 | `pr-closed` | The PR was closed (terminal) |
 | `new-commit` | A new commit was pushed to a watched branch |
 | `tag-created` | A new tag appeared (in `--contains` mode, only tags including the target commit; `"preexisting": true` if it already existed at watch start) |
+
+Checks cover check runs (latest per name), commit statuses (latest per context), and workflow runs that have no jobs yet: queued runs, runs awaiting approval (e.g. from bot branches or first-time contributors) and runs that failed to start. `ci-passed` and `ci-failed` remain the aggregate verdict; `check` and `checks-settled` add detail.
 
 ### `ci-failed` details
 
