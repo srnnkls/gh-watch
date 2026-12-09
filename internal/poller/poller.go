@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/cenkalti/backoff/v5"
+
 	"github.com/justincampbell/gh-watch/internal/events"
 	"github.com/justincampbell/gh-watch/internal/retry"
 )

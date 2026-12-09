@@ -14,6 +14,8 @@ import (
 
 	"github.com/cli/go-gh/v2"
 	"github.com/cli/go-gh/v2/pkg/repository"
+	"github.com/spf13/cobra"
+
 	"github.com/justincampbell/gh-watch/internal/branch"
 	"github.com/justincampbell/gh-watch/internal/checks"
 	"github.com/justincampbell/gh-watch/internal/commit"
@@ -26,7 +28,6 @@ import (
 	"github.com/justincampbell/gh-watch/internal/pr"
 	"github.com/justincampbell/gh-watch/internal/statefile"
 	"github.com/justincampbell/gh-watch/internal/tag"
-	"github.com/spf13/cobra"
 )
 
 type options struct {

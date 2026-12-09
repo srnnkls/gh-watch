@@ -461,7 +461,8 @@ func TestDiff_StableIDs(t *testing.T) {
 
 func TestDiff_ActorOnAuthoredEvents(t *testing.T) {
 	old := &pr.State{Number: 1, Status: "open"}
-	new := &pr.State{Number: 1, Status: "open",
+	new := &pr.State{
+		Number: 1, Status: "open",
 		Reviews:  []pr.Review{{ID: "9", Author: "alice", State: "APPROVED"}},
 		Comments: []pr.Comment{{ID: "2", Author: "carol"}},
 	}
@@ -473,10 +474,14 @@ func TestDiff_ActorOnAuthoredEvents(t *testing.T) {
 }
 
 func TestDiff_CIFailedAgainAfterRerun(t *testing.T) {
-	old := &pr.State{Number: 1, Status: "open", HeadSHA: "abc",
-		CheckRuns: []checks.CheckRun{{ID: 1, Name: "test", Status: "COMPLETED", Conclusion: "FAILURE"}}}
-	new := &pr.State{Number: 1, Status: "open", HeadSHA: "abc",
-		CheckRuns: []checks.CheckRun{{ID: 2, Name: "test", Status: "COMPLETED", Conclusion: "FAILURE"}}}
+	old := &pr.State{
+		Number: 1, Status: "open", HeadSHA: "abc",
+		CheckRuns: []checks.CheckRun{{ID: 1, Name: "test", Status: "COMPLETED", Conclusion: "FAILURE"}},
+	}
+	new := &pr.State{
+		Number: 1, Status: "open", HeadSHA: "abc",
+		CheckRuns: []checks.CheckRun{{ID: 2, Name: "test", Status: "COMPLETED", Conclusion: "FAILURE"}},
+	}
 	events := aggregate(Diff(old, new))
 	if len(events) != 1 || events[0].Event != CIFailed {
 		t.Fatalf("expected ci-failed for the re-run, got %v", events)
