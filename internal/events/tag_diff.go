@@ -9,17 +9,17 @@ import (
 
 // DiffTag compares old and new tag states and returns detected events.
 // If old is nil, this is the initial fetch.
-func DiffTag(old, new *tag.State) []Event {
+func DiffTag(old, cur *tag.State) []Event {
 	if old == nil {
-		out := []Event{tagInitialStateEvent(new, time.Now())}
+		out := []Event{tagInitialStateEvent(cur, time.Now())}
 
 		// In contains-mode, if a tag already carries the target at watch start,
 		// emit tag-created for the newest such tag so --exit / --exit-on can fire
 		// (initial-state alone never triggers exit).
-		if new.ContainsTarget != "" {
-			for _, t := range new.Tags {
+		if cur.ContainsTarget != "" {
+			for _, t := range cur.Tags {
 				if t.Contains {
-					out = append(out, tagCreatedEvent(new, t, true))
+					out = append(out, tagCreatedEvent(cur, t, true))
 					break
 				}
 			}
@@ -34,14 +34,14 @@ func DiffTag(old, new *tag.State) []Event {
 	}
 
 	var out []Event
-	for _, t := range new.Tags {
+	for _, t := range cur.Tags {
 		if _, ok := seen[t.Name]; ok {
 			continue
 		}
-		if new.ContainsTarget != "" && !t.Contains {
+		if cur.ContainsTarget != "" && !t.Contains {
 			continue
 		}
-		out = append(out, tagCreatedEvent(new, t, false))
+		out = append(out, tagCreatedEvent(cur, t, false))
 	}
 
 	return out

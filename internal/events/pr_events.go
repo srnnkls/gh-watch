@@ -17,15 +17,15 @@ var timelineEvents = map[string]EventType{
 	"ReviewRequestedEvent":   ReviewRequested,
 }
 
-func diffTimeline(old, new *pr.State, now time.Time) []Event {
+func diffTimeline(old, cur *pr.State, now time.Time) []Event {
 	seen := idSet(old.Timeline, func(i pr.TimelineItem) string { return i.ID })
 	var events []Event
-	for _, item := range new.Timeline {
+	for _, item := range cur.Timeline {
 		kind, ok := timelineEvents[item.Type]
 		if !ok || seen[item.ID] {
 			continue
 		}
-		details := map[string]interface{}{"number": new.Number, "created_at": item.CreatedAt}
+		details := map[string]interface{}{"number": cur.Number, "created_at": item.CreatedAt}
 		var summary string
 		switch kind {
 		case Labeled:
@@ -35,14 +35,14 @@ func diffTimeline(old, new *pr.State, now time.Time) []Event {
 			details["label"] = item.Label
 			summary = fmt.Sprintf("Label %q removed", item.Label)
 		case ReadyForReview:
-			summary = fmt.Sprintf("PR #%d is ready for review", new.Number)
+			summary = fmt.Sprintf("PR #%d is ready for review", cur.Number)
 		case ConvertedToDraft:
-			summary = fmt.Sprintf("PR #%d was converted to draft", new.Number)
+			summary = fmt.Sprintf("PR #%d was converted to draft", cur.Number)
 		case AutoMergeEnabled:
-			summary = fmt.Sprintf("Auto-merge enabled on PR #%d", new.Number)
+			summary = fmt.Sprintf("Auto-merge enabled on PR #%d", cur.Number)
 		case AutoMergeDisabled:
 			details["reason"] = item.Reason
-			summary = fmt.Sprintf("Auto-merge disabled on PR #%d", new.Number)
+			summary = fmt.Sprintf("Auto-merge disabled on PR #%d", cur.Number)
 		case ReviewRequested:
 			details["reviewer"] = item.Reviewer
 			summary = fmt.Sprintf("Review requested from %s", item.Reviewer)
@@ -63,10 +63,10 @@ func diffTimeline(old, new *pr.State, now time.Time) []Event {
 	return events
 }
 
-func diffReviewComments(old, new *pr.State, now time.Time) []Event {
+func diffReviewComments(old, cur *pr.State, now time.Time) []Event {
 	seen := idSet(old.ReviewComments, func(c pr.ReviewComment) string { return c.ID })
 	var events []Event
-	for _, c := range new.ReviewComments {
+	for _, c := range cur.ReviewComments {
 		if seen[c.ID] {
 			continue
 		}
@@ -93,13 +93,13 @@ func diffReviewComments(old, new *pr.State, now time.Time) []Event {
 	return events
 }
 
-func diffReviewThreads(old, new *pr.State, now time.Time) []Event {
+func diffReviewThreads(old, cur *pr.State, now time.Time) []Event {
 	wasOpen := make(map[string]bool, len(old.ReviewThreads))
 	for _, t := range old.ReviewThreads {
 		wasOpen[t.ID] = !t.IsResolved
 	}
 	var events []Event
-	for _, t := range new.ReviewThreads {
+	for _, t := range cur.ReviewThreads {
 		if !t.IsResolved || !wasOpen[t.ID] {
 			continue
 		}
@@ -124,30 +124,30 @@ func diffReviewThreads(old, new *pr.State, now time.Time) []Event {
 	return events
 }
 
-func diffPush(old, new *pr.State, env Env) []Event {
-	if old.HeadSHA == new.HeadSHA || new.HeadSHA == "" {
+func diffPush(old, cur *pr.State, env Env) []Event {
+	if old.HeadSHA == cur.HeadSHA || cur.HeadSHA == "" {
 		return nil
 	}
 	kind := "unknown"
 	if old.HeadSHA != "" && env.Compare != nil {
-		kind = env.Compare(old.HeadSHA, new.HeadSHA)
+		kind = env.Compare(old.HeadSHA, cur.HeadSHA)
 	}
-	summary := fmt.Sprintf("Pushed %s → %s", shortSHA(old.HeadSHA), shortSHA(new.HeadSHA))
+	summary := fmt.Sprintf("Pushed %s → %s", shortSHA(old.HeadSHA), shortSHA(cur.HeadSHA))
 	switch {
 	case old.HeadSHA == "":
-		summary = fmt.Sprintf("Pushed %s", shortSHA(new.HeadSHA))
+		summary = fmt.Sprintf("Pushed %s", shortSHA(cur.HeadSHA))
 	case kind == "force":
-		summary = fmt.Sprintf("Force-pushed %s → %s", shortSHA(old.HeadSHA), shortSHA(new.HeadSHA))
+		summary = fmt.Sprintf("Force-pushed %s → %s", shortSHA(old.HeadSHA), shortSHA(cur.HeadSHA))
 	}
 	return []Event{{
 		Timestamp: env.now(),
-		ID:        fmt.Sprintf("pr-pushed:%s..%s", old.HeadSHA, new.HeadSHA),
+		ID:        fmt.Sprintf("pr-pushed:%s..%s", old.HeadSHA, cur.HeadSHA),
 		Event:     PRPushed,
 		Summary:   summary,
 		Details: map[string]interface{}{
-			"number": new.Number,
+			"number": cur.Number,
 			"before": old.HeadSHA,
-			"after":  new.HeadSHA,
+			"after":  cur.HeadSHA,
 			"kind":   kind,
 		},
 	}}

@@ -9,36 +9,36 @@ import (
 
 // DiffBranch compares old and new branch states and returns detected events.
 // If old is nil, this is the initial fetch.
-func DiffBranch(old, new *branch.State) []Event {
+func DiffBranch(old, cur *branch.State) []Event {
 	if old == nil {
-		return []Event{branchInitialStateEvent(new, time.Now())}
+		return []Event{branchInitialStateEvent(cur, time.Now())}
 	}
 
 	var out []Event
 
-	if old.SHA != new.SHA {
-		shortSHA := new.SHA
+	if old.SHA != cur.SHA {
+		shortSHA := cur.SHA
 		if len(shortSHA) > 7 {
 			shortSHA = shortSHA[:7]
 		}
 
-		summary := fmt.Sprintf("New commit on %s: %s %s", new.Name, shortSHA, new.MessageHeadline)
+		summary := fmt.Sprintf("New commit on %s: %s %s", cur.Name, shortSHA, cur.MessageHeadline)
 
 		details := map[string]interface{}{
-			"branch":           new.Name,
-			"sha":              new.SHA,
+			"branch":           cur.Name,
+			"sha":              cur.SHA,
 			"previous_sha":     old.SHA,
-			"message_headline": new.MessageHeadline,
+			"message_headline": cur.MessageHeadline,
 		}
-		if new.Author != "" {
-			details["author"] = new.Author
+		if cur.Author != "" {
+			details["author"] = cur.Author
 		}
 
 		out = append(out, Event{
 			Timestamp: time.Now(),
-			ID:        fmt.Sprintf("new-commit:%s:%s", new.Name, new.SHA),
+			ID:        fmt.Sprintf("new-commit:%s:%s", cur.Name, cur.SHA),
 			Event:     NewCommit,
-			Actor:     new.Author,
+			Actor:     cur.Author,
 			Summary:   summary,
 			Details:   details,
 		})

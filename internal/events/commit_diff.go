@@ -10,19 +10,19 @@ import (
 
 // DiffCommit compares old and new commit states and returns detected events.
 // If old is nil, this is the initial fetch: a snapshot plus any CI verdict already reached.
-func DiffCommit(old, new *commit.State) []Event {
-	return DiffCommitWith(old, new, Env{})
+func DiffCommit(old, cur *commit.State) []Event {
+	return DiffCommitWith(old, cur, Env{})
 }
 
 // DiffCommitWith is DiffCommit with an explicit environment.
-func DiffCommitWith(old, new *commit.State, env Env) []Event {
+func DiffCommitWith(old, cur *commit.State, env Env) []Event {
 	if old == nil {
-		return append([]Event{commitInitialStateEvent(new, env.now())}, diffCI("", nil, new.SHA, new.CheckRuns, env)...)
+		return append([]Event{commitInitialStateEvent(cur, env.now())}, diffCI("", nil, cur.SHA, cur.CheckRuns, env)...)
 	}
 
 	return diffChecks(
 		ciSnapshot{SHA: old.SHA, Checks: old.CheckRuns, At: old.FetchedAt},
-		ciSnapshot{SHA: new.SHA, Checks: new.CheckRuns, At: new.FetchedAt},
+		ciSnapshot{SHA: cur.SHA, Checks: cur.CheckRuns, At: cur.FetchedAt},
 		env)
 }
 

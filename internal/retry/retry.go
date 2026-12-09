@@ -32,7 +32,7 @@ func IsTransient(err error) bool {
 		case httpErr.StatusCode == http.StatusForbidden:
 			// GitHub reports secondary rate limits as 403; a Retry-After header
 			// is what distinguishes one from a real permission error.
-			_, ok := RetryAfter(err)
+			_, ok := After(err)
 			return ok
 		}
 		return false
@@ -61,8 +61,8 @@ func IsTransient(err error) bool {
 	return errors.As(err, &syntaxErr)
 }
 
-// RetryAfter returns how long GitHub asked us to wait: Retry-After, or until the reset of an exhausted rate limit.
-func RetryAfter(err error) (time.Duration, bool) {
+// After returns how long GitHub asked us to wait: Retry-After, or until the reset of an exhausted rate limit.
+func After(err error) (time.Duration, bool) {
 	var httpErr *api.HTTPError
 	if !errors.As(err, &httpErr) {
 		return 0, false

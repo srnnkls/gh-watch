@@ -68,7 +68,7 @@ type Verdict struct {
 // Config configures the poller for any watchable resource type S.
 type Config[S any] struct {
 	Fetch    func() (*S, error)
-	Diff     func(old, new *S) []events.Event
+	Diff     func(old, cur *S) []events.Event
 	Terminal func(*S) (Verdict, bool)
 	Strategy Strategy
 	OnEvents func([]events.Event)
@@ -224,7 +224,7 @@ func fetchWithRetry[S any](ctx context.Context, fetch func() (*S, error), budget
 		if !retry.IsTransient(err) {
 			return nil, backoff.Permanent(err)
 		}
-		if after, ok := retry.RetryAfter(err); ok {
+		if after, ok := retry.After(err); ok {
 			return nil, fmt.Errorf("%w (%w)", err, &backoff.RetryAfterError{Duration: after})
 		}
 		return nil, err

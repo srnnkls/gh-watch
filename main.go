@@ -74,7 +74,7 @@ func main() {
 		Short: "Watch a pull request for state changes",
 		Long:  "Monitors a pull request, polling for changes and printing updates as they occur.",
 		Args:  cobra.MaximumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(_ *cobra.Command, args []string) error {
 			owner, repoName, err := resolveRepo(opts.repo)
 			if err != nil {
 				return err
@@ -126,8 +126,8 @@ func main() {
 				Fetch: func() (*pr.State, error) {
 					return fetcher.Fetch(owner, repoName, number)
 				},
-				Diff: func(old, new *pr.State) []events.Event {
-					return events.DiffWith(old, new, env)
+				Diff: func(old, cur *pr.State) []events.Event {
+					return events.DiffWith(old, cur, env)
 				},
 				Terminal: func(s *pr.State) (poller.Verdict, bool) {
 					return prVerdict(s, afterMerge, afterClose)
@@ -141,7 +141,7 @@ func main() {
 		Short: "Watch a commit for CI status changes",
 		Long:  "Monitors a commit's CI checks, polling for changes and printing updates as they occur.\nAccepts a SHA or a GitHub commit URL (https://github.com/owner/repo/commit/sha).",
 		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(_ *cobra.Command, args []string) error {
 			var owner, repoName, sha string
 
 			parsed, err := parseCommitURL(args[0])
@@ -174,8 +174,8 @@ func main() {
 				Fetch: func() (*commit.State, error) {
 					return fetcher.Fetch(owner, repoName, sha)
 				},
-				Diff: func(old, new *commit.State) []events.Event {
-					return events.DiffCommitWith(old, new, env)
+				Diff: func(old, cur *commit.State) []events.Event {
+					return events.DiffCommitWith(old, cur, env)
 				},
 				Terminal: func(s *commit.State) (poller.Verdict, bool) {
 					switch checks.Aggregate(s.CheckRuns) {
@@ -195,7 +195,7 @@ func main() {
 		Short: "Watch a branch for new commits",
 		Long:  "Monitors a branch, polling for new commits pushed to it.",
 		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(_ *cobra.Command, args []string) error {
 			owner, repoName, err := resolveRepo(opts.repo)
 			if err != nil {
 				return err
@@ -220,7 +220,7 @@ func main() {
 			"tags whose commit includes a given commit (reporting immediately if such\n" +
 			"a tag already exists).",
 		Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(_ *cobra.Command, _ []string) error {
 			owner, repoName, err := resolveRepo(opts.repo)
 			if err != nil {
 				return err

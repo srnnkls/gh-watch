@@ -18,30 +18,30 @@ type ciSnapshot struct {
 }
 
 // diffChecks returns per-check, aggregate and settled events between two snapshots.
-func diffChecks(old, new ciSnapshot, env Env) []Event {
-	events := checkEvents(old, new, env)
-	events = append(events, diffCI(old.SHA, old.Checks, new.SHA, new.Checks, env)...)
-	return append(events, settledEvents(old, new, env)...)
+func diffChecks(old, cur ciSnapshot, env Env) []Event {
+	events := checkEvents(old, cur, env)
+	events = append(events, diffCI(old.SHA, old.Checks, cur.SHA, cur.Checks, env)...)
+	return append(events, settledEvents(old, cur, env)...)
 }
 
 func checkKey(c checks.CheckRun) string { return c.Kind + "\x00" + c.Name }
 
-func checkEvents(old, new ciSnapshot, env Env) []Event {
+func checkEvents(old, cur ciSnapshot, env Env) []Event {
 	prev := make(map[string]checks.CheckRun, len(old.Checks))
-	if old.SHA == new.SHA {
+	if old.SHA == cur.SHA {
 		for _, c := range old.Checks {
 			prev[checkKey(c)] = c
 		}
 	}
 	var events []Event
-	for _, c := range new.Checks {
+	for _, c := range cur.Checks {
 		outcome := c.Outcome()
 		if p, ok := prev[checkKey(c)]; ok && p.ID == c.ID && p.Outcome() == outcome {
 			continue
 		}
 		events = append(events, Event{
 			Timestamp: env.now(),
-			ID:        fmt.Sprintf("check:%s:%s:%s:%d", new.SHA, c.Name, outcome, c.ID),
+			ID:        fmt.Sprintf("check:%s:%s:%s:%d", cur.SHA, c.Name, outcome, c.ID),
 			Event:     Check,
 			Summary:   fmt.Sprintf("Check %s: %s", c.Name, outcome),
 			Details: map[string]interface{}{
@@ -51,31 +51,31 @@ func checkEvents(old, new ciSnapshot, env Env) []Event {
 				"conclusion": c.Conclusion,
 				"kind":       c.Kind,
 				"url":        c.URL,
-				"sha":        new.SHA,
+				"sha":        cur.SHA,
 			},
 		})
 	}
 	return events
 }
 
-func settledEvents(old, new ciSnapshot, env Env) []Event {
-	outcome, ok := checks.Settled(new.Checks, orNow(new.At, env))
+func settledEvents(old, cur ciSnapshot, env Env) []Event {
+	outcome, ok := checks.Settled(cur.Checks, orNow(cur.At, env))
 	if !ok {
 		return nil
 	}
 	if oldOutcome, wasSettled := checks.Settled(old.Checks, orNow(old.At, env)); wasSettled &&
-		old.SHA == new.SHA && oldOutcome == outcome && fingerprint(old.Checks) == fingerprint(new.Checks) {
+		old.SHA == cur.SHA && oldOutcome == outcome && fingerprint(old.Checks) == fingerprint(cur.Checks) {
 		return nil
 	}
-	s := checks.Summarize(new.Checks)
+	s := checks.Summarize(cur.Checks)
 	return []Event{{
 		Timestamp: env.now(),
-		ID:        fmt.Sprintf("checks-settled:%s:%s:%s", new.SHA, outcome, fingerprint(new.Checks)),
+		ID:        fmt.Sprintf("checks-settled:%s:%s:%s", cur.SHA, outcome, fingerprint(cur.Checks)),
 		Event:     ChecksSettled,
 		Summary:   fmt.Sprintf("Checks settled: %s (%d passed, %d failed, %d waiting)", outcome, s.Passed, s.Failed, s.Waiting),
 		Details: map[string]interface{}{
 			"outcome": string(outcome),
-			"sha":     new.SHA,
+			"sha":     cur.SHA,
 			"checks":  s.Total,
 			"passed":  s.Passed,
 			"failed":  s.Failed,
