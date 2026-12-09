@@ -298,7 +298,7 @@ func TestDiffCommit_CIFailedOrdersByCompletionAndUsesFailures(t *testing.T) {
 	}}
 	var asked []string
 	env := Env{Failures: func(failing []checks.CheckRun) []checks.Failure {
-		var out []checks.Failure
+		out := make([]checks.Failure, 0, len(failing))
 		for _, c := range failing {
 			asked = append(asked, c.Name)
 			out = append(out, checks.Failure{Name: c.Name, Excerpt: []string{"boom"}})
@@ -313,7 +313,10 @@ func TestDiffCommit_CIFailedOrdersByCompletionAndUsesFailures(t *testing.T) {
 	if len(asked) != 2 || asked[0] != "lint" {
 		t.Errorf("expected failures in completion order, got %v", asked)
 	}
-	failures := got[0].Details["failures"].([]checks.Failure)
+	failures, ok := got[0].Details["failures"].([]checks.Failure)
+	if !ok {
+		t.Fatalf("expected failures, got %v", got[0].Details["failures"])
+	}
 	if failures[0].Excerpt[0] != "boom" {
 		t.Errorf("expected the excerpt to be carried, got %+v", failures)
 	}

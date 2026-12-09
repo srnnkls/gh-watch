@@ -86,8 +86,8 @@ func (f Fetcher) Fetch(owner, repo, sha string) ([]CheckRun, error) {
 	}
 
 	suites := make(map[int64]bool)
-	for _, r := range runs {
-		suites[r.SuiteID] = true
+	for i := range runs {
+		suites[runs[i].SuiteID] = true
 	}
 	if err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/actions/runs?head_sha=%s&per_page=100", owner, repo, sha), func(body []byte) error {
 		var page struct {

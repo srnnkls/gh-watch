@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
 	"testing"
 	"time"
 
@@ -98,7 +99,7 @@ func TestAfterPrimaryRateLimit(t *testing.T) {
 	exhausted := func(remaining string, reset time.Time) *api.HTTPError {
 		return &api.HTTPError{StatusCode: http.StatusForbidden, Headers: http.Header{
 			"X-Ratelimit-Remaining": []string{remaining},
-			"X-Ratelimit-Reset":     []string{fmt.Sprint(reset.Unix())},
+			"X-Ratelimit-Reset":     []string{strconv.FormatInt(reset.Unix(), 10)},
 		}}
 	}
 

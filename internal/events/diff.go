@@ -182,13 +182,14 @@ func initialStateEvent(state *pr.State, now time.Time) Event {
 
 	s := checks.Summarize(state.CheckRuns)
 	if s.Total > 0 {
-		if s.Pending > 0 {
+		switch {
+		case s.Pending > 0:
 			parts = append(parts, fmt.Sprintf("CI: %d/%d passed, %d pending", s.Passed, s.Total, s.Pending))
-		} else if s.Failed > 0 {
+		case s.Failed > 0:
 			parts = append(parts, fmt.Sprintf("CI: %d/%d passed, %d failed", s.Passed, s.Total, s.Failed))
-		} else if s.Waiting > 0 {
+		case s.Waiting > 0:
 			parts = append(parts, fmt.Sprintf("CI: %d/%d passed, %d waiting", s.Passed, s.Total, s.Waiting))
-		} else {
+		default:
 			parts = append(parts, fmt.Sprintf("CI: all %d checks passed", s.Total))
 		}
 	}
@@ -204,11 +205,12 @@ func initialStateEvent(state *pr.State, now time.Time) Event {
 				changesRequested++
 			}
 		}
-		if changesRequested > 0 {
+		switch {
+		case changesRequested > 0:
 			parts = append(parts, fmt.Sprintf("%d reviews (%d approved, %d changes requested)", len(state.Reviews), approved, changesRequested))
-		} else if approved > 0 {
+		case approved > 0:
 			parts = append(parts, fmt.Sprintf("%d reviews (%d approved)", len(state.Reviews), approved))
-		} else {
+		default:
 			parts = append(parts, fmt.Sprintf("%d reviews", len(state.Reviews)))
 		}
 	}

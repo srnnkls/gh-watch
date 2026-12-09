@@ -248,7 +248,7 @@ func TestRunSinceReportsEarlierEventsOnceAfterInitialState(t *testing.T) {
 	if len(batches) != 1 {
 		t.Fatalf("expected one batch, got %v", batches)
 	}
-	var ids []string
+	ids := make([]string, 0, len(batches[0]))
 	for _, e := range batches[0] {
 		ids = append(ids, e.ID)
 	}

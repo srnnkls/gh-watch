@@ -27,7 +27,7 @@ func diffTimeline(old, cur *pr.State, now time.Time) []Event {
 		}
 		details := map[string]interface{}{"number": cur.Number, "created_at": item.CreatedAt}
 		var summary string
-		switch kind {
+		switch kind { //nolint:exhaustive // kind comes from timelineEvents, and every type it maps to has a case
 		case Labeled:
 			details["label"] = item.Label
 			summary = fmt.Sprintf("Label %q added", item.Label)
@@ -45,7 +45,7 @@ func diffTimeline(old, cur *pr.State, now time.Time) []Event {
 			summary = fmt.Sprintf("Auto-merge disabled on PR #%d", cur.Number)
 		case ReviewRequested:
 			details["reviewer"] = item.Reviewer
-			summary = fmt.Sprintf("Review requested from %s", item.Reviewer)
+			summary = "Review requested from " + item.Reviewer
 		}
 		if item.Actor != "" {
 			details["actor"] = item.Actor
@@ -66,7 +66,8 @@ func diffTimeline(old, cur *pr.State, now time.Time) []Event {
 func diffReviewComments(old, cur *pr.State, now time.Time) []Event {
 	seen := idSet(old.ReviewComments, func(c pr.ReviewComment) string { return c.ID })
 	var events []Event
-	for _, c := range cur.ReviewComments {
+	for i := range cur.ReviewComments {
+		c := &cur.ReviewComments[i]
 		if seen[c.ID] {
 			continue
 		}
@@ -135,7 +136,7 @@ func diffPush(old, cur *pr.State, env Env) []Event {
 	summary := fmt.Sprintf("Pushed %s → %s", shortSHA(old.HeadSHA), shortSHA(cur.HeadSHA))
 	switch {
 	case old.HeadSHA == "":
-		summary = fmt.Sprintf("Pushed %s", shortSHA(cur.HeadSHA))
+		summary = "Pushed " + shortSHA(cur.HeadSHA)
 	case kind == "force":
 		summary = fmt.Sprintf("Force-pushed %s → %s", shortSHA(old.HeadSHA), shortSHA(cur.HeadSHA))
 	}

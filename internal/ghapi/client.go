@@ -117,7 +117,7 @@ func (c *Client) url(path string) string {
 }
 
 func (c *Client) do(url, accept string, conditional bool) ([]byte, http.Header, error) {
-	req, err := http.NewRequest(http.MethodGet, url, nil)
+	req, err := http.NewRequest(http.MethodGet, url, http.NoBody)
 	if err != nil {
 		return nil, nil, fmt.Errorf("building request: %w", err)
 	}

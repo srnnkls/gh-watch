@@ -21,7 +21,7 @@ const (
 
 var (
 	timestampRE   = regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z ?`)
-	ansiRE        = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
+	ansiRE        = regexp.MustCompile(`\x1b\[[0-9;?]*[\x20-\x2f]*[\x40-\x7e]`)
 	exactRE       = regexp.MustCompile(`FAILED|Warning \(|[\w./-]+\.\w+:\d+:|panicked`)
 	foldedRE      = regexp.MustCompile(`(?i)(^|[\s(\[:'"])error([\s:)\]'"]|$)|unexpected|not found`)
 	passRE        = regexp.MustCompile(`(?i)^\s*(passed|ok|pass)\b`)
@@ -100,7 +100,8 @@ type job struct {
 func (f *Fetcher) Failures(failing []checks.CheckRun) []checks.Failure {
 	out := make([]checks.Failure, 0, len(failing))
 	jobs := 0
-	for _, c := range failing {
+	for i := range failing {
+		c := &failing[i]
 		fl := checks.Failure{Name: c.Name, URL: c.URL}
 		if c.Kind == checks.KindCheckRun && c.App == "github-actions" && c.ID != 0 && jobs < maxJobs {
 			jobs++

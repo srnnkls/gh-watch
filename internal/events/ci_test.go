@@ -84,7 +84,10 @@ func TestCheckEvents(t *testing.T) {
 				t.Fatalf("expected %d check events, got %v", len(tt.want), got)
 			}
 			for _, e := range got {
-				name := e.Details["name"].(string)
+				name, ok := e.Details["name"].(string)
+				if !ok {
+					t.Fatalf("expected a check name, got %v", e.Details["name"])
+				}
 				if e.Details["outcome"] != tt.want[name] {
 					t.Errorf("%s: outcome %v, want %s", name, e.Details["outcome"], tt.want[name])
 				}

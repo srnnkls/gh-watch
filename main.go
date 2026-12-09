@@ -185,6 +185,7 @@ func main() {
 						return poller.Verdict{Code: poller.ExitFailure}, true
 					case checks.Passed:
 						return poller.Verdict{Code: poller.ExitOK}, true
+					case checks.Running, checks.Waiting:
 					}
 					return poller.Verdict{}, false
 				},
@@ -377,10 +378,13 @@ func resolveRepo(flag string) (owner, name string, err error) {
 }
 
 func buildExitOnEvents(exit bool, exitOn []string) []events.EventType {
-	var exitOnEvents []events.EventType
-	if exit && len(exitOn) == 0 {
-		exitOnEvents = []events.EventType{events.AnyEvent}
+	if len(exitOn) == 0 {
+		if exit {
+			return []events.EventType{events.AnyEvent}
+		}
+		return nil
 	}
+	exitOnEvents := make([]events.EventType, 0, len(exitOn))
 	for _, e := range exitOn {
 		exitOnEvents = append(exitOnEvents, events.EventType(e))
 	}
@@ -396,13 +400,13 @@ type commitRef struct {
 func parseCommitURL(s string) (*commitRef, error) {
 	u, err := url.Parse(s)
 	if err != nil || u.Host == "" {
-		return nil, fmt.Errorf("not a URL")
+		return nil, errors.New("not a URL")
 	}
 
 	// Expected: /owner/repo/commit/sha
 	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
 	if len(parts) != 4 || parts[2] != "commit" {
-		return nil, fmt.Errorf("not a commit URL")
+		return nil, errors.New("not a commit URL")
 	}
 
 	return &commitRef{

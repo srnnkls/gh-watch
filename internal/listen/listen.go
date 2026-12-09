@@ -25,7 +25,7 @@ var PullRequestEvents = []string{
 type Starter func(ctx context.Context, args []string) (stdout io.Reader, stop func(), err error)
 
 // Wake signals once per event received for resource, stays quiet when listening is unavailable, and returns a stop function.
-func Wake(ctx context.Context, resource string, events []string, start Starter) (<-chan struct{}, func()) {
+func Wake(ctx context.Context, resource string, events []string, start Starter) (signals <-chan struct{}, stop func()) {
 	args := []string{"event", "listen", "--resource", resource, "--follow", "--event", strings.Join(events, ",")}
 	stdout, stop, err := start(ctx, args)
 	if err != nil {

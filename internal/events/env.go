@@ -26,8 +26,8 @@ func (e Env) failures(failing []checks.CheckRun) []checks.Failure {
 		return e.Failures(failing)
 	}
 	out := make([]checks.Failure, 0, len(failing))
-	for _, c := range failing {
-		out = append(out, checks.Failure{Name: c.Name, URL: c.URL})
+	for i := range failing {
+		out = append(out, checks.Failure{Name: failing[i].Name, URL: failing[i].URL})
 	}
 	return out
 }

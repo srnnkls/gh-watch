@@ -29,14 +29,15 @@ func checkKey(c checks.CheckRun) string { return c.Kind + "\x00" + c.Name }
 func checkEvents(old, cur ciSnapshot, env Env) []Event {
 	prev := make(map[string]checks.CheckRun, len(old.Checks))
 	if old.SHA == cur.SHA {
-		for _, c := range old.Checks {
-			prev[checkKey(c)] = c
+		for i := range old.Checks {
+			prev[checkKey(old.Checks[i])] = old.Checks[i]
 		}
 	}
 	var events []Event
-	for _, c := range cur.Checks {
+	for i := range cur.Checks {
+		c := &cur.Checks[i]
 		outcome := c.Outcome()
-		if p, ok := prev[checkKey(c)]; ok && p.ID == c.ID && p.Outcome() == outcome {
+		if p, ok := prev[checkKey(*c)]; ok && p.ID == c.ID && p.Outcome() == outcome {
 			continue
 		}
 		events = append(events, Event{
@@ -115,15 +116,16 @@ func diffCI(oldSHA string, oldChecks []checks.CheckRun, newSHA string, newChecks
 			Summary:   "All CI checks passed",
 			Details:   map[string]interface{}{"checks": len(newChecks)},
 		}}
+	case checks.Running, checks.Waiting:
 	}
 	return nil
 }
 
 func failedChecks(runs []checks.CheckRun) []checks.CheckRun {
 	var failed []checks.CheckRun
-	for _, c := range runs {
-		if c.IsFailed() {
-			failed = append(failed, c)
+	for i := range runs {
+		if runs[i].IsFailed() {
+			failed = append(failed, runs[i])
 		}
 	}
 	slices.SortStableFunc(failed, func(a, b checks.CheckRun) int { return cmp.Compare(a.CompletedAt.UnixNano(), b.CompletedAt.UnixNano()) })
@@ -133,8 +135,8 @@ func failedChecks(runs []checks.CheckRun) []checks.CheckRun {
 // reportedBefore reports whether any currently failing check was already failing.
 func reportedBefore(oldChecks, failing []checks.CheckRun) bool {
 	old := checks.BuildMap(oldChecks)
-	for _, c := range failing {
-		if prev, ok := old[c.Name]; ok && prev.IsFailed() && prev.ID == c.ID {
+	for i := range failing {
+		if prev, ok := old[failing[i].Name]; ok && prev.IsFailed() && prev.ID == failing[i].ID {
 			return true
 		}
 	}
@@ -144,7 +146,8 @@ func reportedBefore(oldChecks, failing []checks.CheckRun) bool {
 // fingerprint identifies a set of check runs independent of order.
 func fingerprint(runs []checks.CheckRun) string {
 	keys := make([]string, 0, len(runs))
-	for _, c := range runs {
+	for i := range runs {
+		c := &runs[i]
 		keys = append(keys, fmt.Sprintf("%s:%d:%s", c.Kind, c.ID, c.Name))
 	}
 	slices.Sort(keys)
@@ -158,7 +161,7 @@ func fingerprint(runs []checks.CheckRun) string {
 
 func ciFailedEvent(sha string, failing []checks.CheckRun, env Env) Event {
 	failures := env.failures(failing)
-	summary := fmt.Sprintf("CI failed: %s", failing[0].Name)
+	summary := "CI failed: " + failing[0].Name
 	if len(failing) > 1 {
 		summary = fmt.Sprintf("CI failed: %s (+%d more)", failing[0].Name, len(failing)-1)
 	}

@@ -74,7 +74,7 @@ func TestRunDoesNotRetryPermanentError(t *testing.T) {
 		t.Fatal("expected error, got nil")
 	}
 	var httpErr *api.HTTPError
-	if !errors.As(err, &httpErr) || httpErr.StatusCode != 404 {
+	if !errors.As(err, &httpErr) || httpErr.StatusCode != http.StatusNotFound {
 		t.Errorf("expected 404 HTTPError, got %v", err)
 	}
 	if calls != 1 {
@@ -100,7 +100,7 @@ func TestRunGivesUpWhenBudgetIsExhausted(t *testing.T) {
 
 	var httpErr *api.HTTPError
 	err := Run(ctx, cfg)
-	if !errors.As(err, &httpErr) || httpErr.StatusCode != 503 {
+	if !errors.As(err, &httpErr) || httpErr.StatusCode != http.StatusServiceUnavailable {
 		t.Errorf("expected 503 HTTPError once the budget ran out, got %v", err)
 	}
 	if code(err) != ExitUnreachable {

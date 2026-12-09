@@ -50,7 +50,7 @@ type Event struct {
 
 // ExitCode is the exit code when e ends a watch: 1 for outcomes that did not end well, else 0.
 func ExitCode(e Event) int {
-	switch e.Event {
+	switch e.Event { //nolint:exhaustive // only failure events set a non-zero exit code; every other event exits 0
 	case CIFailed, PRClosed:
 		return 1
 	case ChecksSettled:

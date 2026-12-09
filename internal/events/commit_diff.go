@@ -35,15 +35,16 @@ func commitInitialStateEvent(state *commit.State, now time.Time) Event {
 	}
 
 	var summary string
-	if s.Total == 0 {
+	switch {
+	case s.Total == 0:
 		summary = fmt.Sprintf("Commit %s: no CI checks", shortSHA)
-	} else if s.Pending > 0 {
+	case s.Pending > 0:
 		summary = fmt.Sprintf("Commit %s: CI %d/%d passed, %d pending", shortSHA, s.Passed, s.Total, s.Pending)
-	} else if s.Failed > 0 {
+	case s.Failed > 0:
 		summary = fmt.Sprintf("Commit %s: CI %d/%d passed, %d failed", shortSHA, s.Passed, s.Total, s.Failed)
-	} else if s.Waiting > 0 {
+	case s.Waiting > 0:
 		summary = fmt.Sprintf("Commit %s: CI %d/%d passed, %d waiting", shortSHA, s.Passed, s.Total, s.Waiting)
-	} else {
+	default:
 		summary = fmt.Sprintf("Commit %s: all %d CI checks passed", shortSHA, s.Total)
 	}
 

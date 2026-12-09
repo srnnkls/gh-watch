@@ -70,14 +70,15 @@ func Aggregate(runs []CheckRun) Outcome {
 		return Running
 	}
 	var running, waiting bool
-	for _, c := range runs {
-		switch c.Outcome() {
+	for i := range runs {
+		switch runs[i].Outcome() {
 		case Failed:
 			return Failed
 		case Running:
 			running = true
 		case Waiting:
 			waiting = true
+		case Passed:
 		}
 	}
 	switch {
@@ -102,15 +103,15 @@ type Summary struct {
 // Summarize counts check states across a slice of CheckRuns.
 func Summarize(runs []CheckRun) Summary {
 	s := Summary{Total: len(runs)}
-	for _, c := range runs {
-		switch c.Outcome() {
+	for i := range runs {
+		switch runs[i].Outcome() {
 		case Passed:
 			s.Passed++
 		case Failed:
 			s.Failed++
 		case Waiting:
 			s.Waiting++
-		default:
+		case Running:
 			s.Pending++
 		}
 	}
@@ -120,8 +121,8 @@ func Summarize(runs []CheckRun) Summary {
 // BuildMap creates a lookup map from check name to CheckRun.
 func BuildMap(runs []CheckRun) map[string]CheckRun {
 	m := make(map[string]CheckRun, len(runs))
-	for _, c := range runs {
-		m[c.Name] = c
+	for i := range runs {
+		m[runs[i].Name] = runs[i]
 	}
 	return m
 }
@@ -168,7 +169,8 @@ func Settled(runs []CheckRun, now time.Time) (Outcome, bool) {
 		return "", false
 	}
 	var last time.Time
-	for _, c := range runs {
+	for i := range runs {
+		c := &runs[i]
 		if c.Outcome() == Running {
 			return "", false
 		}
@@ -185,7 +187,8 @@ func Settled(runs []CheckRun, now time.Time) (Outcome, bool) {
 // Before returns the checks as they stood at t: later checks are dropped, later completions undone.
 func Before(runs []CheckRun, t time.Time) []CheckRun {
 	var out []CheckRun
-	for _, c := range runs {
+	for i := range runs {
+		c := runs[i]
 		if c.StartedAt.After(t) {
 			continue
 		}
