@@ -12,6 +12,7 @@ type State struct {
 	Title     string
 	Status    string // "open", "closed", "merged"
 	Mergeable string // "MERGEABLE", "CONFLICTING", "UNKNOWN"
+	HeadSHA   string
 
 	InMergeQueue       bool   // true while the PR has a merge queue entry
 	MergeQueueState    string // entry state: QUEUED, AWAITING_CHECKS, MERGEABLE, UNMERGEABLE, LOCKED; "" when not queued

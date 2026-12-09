@@ -94,7 +94,7 @@ func TestDiffCommit_CIFailed_Immediate(t *testing.T) {
 	}
 }
 
-func TestDiffCommit_CIFailed_AllCompleteWithPriorFailure(t *testing.T) {
+func TestDiffCommit_CIFailed_NotReEmittedWhenFailureAlreadyReported(t *testing.T) {
 	old := &commit.State{
 		SHA: "abc1234",
 		CheckRuns: []checks.CheckRun{
@@ -109,12 +109,132 @@ func TestDiffCommit_CIFailed_AllCompleteWithPriorFailure(t *testing.T) {
 			{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE"},
 		},
 	}
-	events := DiffCommit(old, new)
-	if len(events) != 1 {
-		t.Fatalf("expected 1 event, got %d", len(events))
+	if events := DiffCommit(old, new); len(events) != 0 {
+		t.Fatalf("expected no events once the failure was reported, got %v", events)
 	}
-	if events[0].Event != CIFailed {
-		t.Errorf("expected CIFailed, got %s", events[0].Event)
+}
+
+func TestDiffCommit_FailFast(t *testing.T) {
+	running := []checks.CheckRun{
+		{Name: "test", Status: "IN_PROGRESS"},
+		{Name: "lint", Status: "QUEUED"},
+		{Name: "build", Status: "IN_PROGRESS"},
+	}
+	tests := []struct {
+		name string
+		new  []checks.CheckRun
+		want []EventType
+	}{
+		{
+			name: "first failure while others run",
+			new: []checks.CheckRun{
+				{Name: "test", Status: "IN_PROGRESS"},
+				{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE"},
+				{Name: "build", Status: "QUEUED"},
+			},
+			want: []EventType{CIFailed},
+		},
+		{
+			name: "startup failure fails fast",
+			new: []checks.CheckRun{
+				{Name: "test", Status: "COMPLETED", Conclusion: "STARTUP_FAILURE"},
+				{Name: "lint", Status: "QUEUED"},
+				{Name: "build", Status: "QUEUED"},
+			},
+			want: []EventType{CIFailed},
+		},
+		{
+			name: "queued check keeps ci-passed back",
+			new: []checks.CheckRun{
+				{Name: "test", Status: "COMPLETED", Conclusion: "SUCCESS"},
+				{Name: "lint", Status: "QUEUED"},
+				{Name: "build", Status: "COMPLETED", Conclusion: "SUCCESS"},
+			},
+			want: nil,
+		},
+		{
+			name: "action required is not a pass",
+			new: []checks.CheckRun{
+				{Name: "test", Status: "COMPLETED", Conclusion: "SUCCESS"},
+				{Name: "lint", Status: "COMPLETED", Conclusion: "ACTION_REQUIRED"},
+				{Name: "build", Status: "COMPLETED", Conclusion: "SUCCESS"},
+			},
+			want: nil,
+		},
+		{
+			name: "skipped and neutral pass",
+			new: []checks.CheckRun{
+				{Name: "test", Status: "COMPLETED", Conclusion: "SUCCESS"},
+				{Name: "lint", Status: "COMPLETED", Conclusion: "SKIPPED"},
+				{Name: "build", Status: "COMPLETED", Conclusion: "NEUTRAL"},
+			},
+			want: []EventType{CIAllPassed},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := DiffCommit(&commit.State{SHA: "abc", CheckRuns: running}, &commit.State{SHA: "abc", CheckRuns: tt.new})
+			if len(got) != len(tt.want) {
+				t.Fatalf("expected %v, got %v", tt.want, got)
+			}
+			for i := range got {
+				if got[i].Event != tt.want[i] {
+					t.Errorf("event %d: expected %s, got %s", i, tt.want[i], got[i].Event)
+				}
+			}
+		})
+	}
+}
+
+func TestDiffCommit_SecondFailureNotReEmitted(t *testing.T) {
+	old := &commit.State{SHA: "abc", CheckRuns: []checks.CheckRun{
+		{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE"},
+		{Name: "test", Status: "IN_PROGRESS"},
+	}}
+	new := &commit.State{SHA: "abc", CheckRuns: []checks.CheckRun{
+		{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE"},
+		{Name: "test", Status: "COMPLETED", Conclusion: "FAILURE"},
+	}}
+	if got := DiffCommit(old, new); len(got) != 0 {
+		t.Errorf("expected no ci-failed for a second failure, got %v", got)
+	}
+}
+
+func TestDiffCommit_NilOld_VerdictAlreadyReached(t *testing.T) {
+	tests := []struct {
+		name       string
+		conclusion string
+		want       EventType
+	}{
+		{"failed", "FAILURE", CIFailed},
+		{"passed", "SUCCESS", CIAllPassed},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := DiffCommit(nil, &commit.State{SHA: "abc", CheckRuns: []checks.CheckRun{
+				{Name: "test", Status: "COMPLETED", Conclusion: tt.conclusion},
+			}})
+			if len(got) != 2 || got[0].Event != InitialState || got[1].Event != tt.want {
+				t.Fatalf("expected initial-state then %s, got %v", tt.want, got)
+			}
+		})
+	}
+}
+
+func TestDiffCommit_CIFailedListsEveryFailure(t *testing.T) {
+	got := DiffCommit(&commit.State{SHA: "abc"}, &commit.State{SHA: "abc", CheckRuns: []checks.CheckRun{
+		{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE", URL: "https://example.com/lint"},
+		{Name: "test", Status: "COMPLETED", Conclusion: "TIMED_OUT", URL: "https://example.com/test"},
+	}})
+	if len(got) != 1 {
+		t.Fatalf("expected 1 event, got %v", got)
+	}
+	failures, _ := got[0].Details["failures"].([]map[string]interface{})
+	if len(failures) != 2 || failures[1]["name"] != "test" {
+		t.Errorf("expected both failures listed, got %v", got[0].Details["failures"])
+	}
+	if got[0].Summary != "CI failed: lint (+1 more)" {
+		t.Errorf("unexpected summary %q", got[0].Summary)
 	}
 }
 

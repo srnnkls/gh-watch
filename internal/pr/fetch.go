@@ -27,6 +27,7 @@ type graphQLResponse struct {
 			Title           string
 			State           string
 			Mergeable       string
+			HeadRefOid      string
 			IsInMergeQueue  bool
 			MergeQueueEntry *struct {
 				State    string
@@ -86,6 +87,7 @@ func (f *GraphQLFetcher) Fetch(owner, repo string, number int) (*State, error) {
 				title
 				state
 				mergeable
+				headRefOid
 				isInMergeQueue
 				mergeQueueEntry {
 					state
@@ -152,6 +154,7 @@ func (f *GraphQLFetcher) Fetch(owner, repo string, number int) (*State, error) {
 		Title:        pr.Title,
 		Status:       stateToStatus(pr.State),
 		Mergeable:    pr.Mergeable,
+		HeadSHA:      pr.HeadRefOid,
 		InMergeQueue: pr.IsInMergeQueue || pr.MergeQueueEntry != nil,
 	}
 	if pr.MergeQueueEntry != nil {

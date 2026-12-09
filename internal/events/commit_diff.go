@@ -9,13 +9,14 @@ import (
 )
 
 // DiffCommit compares old and new commit states and returns detected events.
-// If old is nil, this is the initial fetch.
+// If old is nil, this is the initial fetch: a snapshot plus any CI verdict already reached.
 func DiffCommit(old, new *commit.State) []Event {
+	now := time.Now()
 	if old == nil {
-		return []Event{commitInitialStateEvent(new, time.Now())}
+		return append([]Event{commitInitialStateEvent(new, now)}, diffCI("", nil, new.SHA, new.CheckRuns, now)...)
 	}
 
-	return diffCI(old.CheckRuns, new.CheckRuns, time.Now())
+	return diffCI(old.SHA, old.CheckRuns, new.SHA, new.CheckRuns, now)
 }
 
 func commitInitialStateEvent(state *commit.State, now time.Time) Event {
@@ -33,6 +34,8 @@ func commitInitialStateEvent(state *commit.State, now time.Time) Event {
 		summary = fmt.Sprintf("Commit %s: CI %d/%d passed, %d pending", shortSHA, s.Passed, s.Total, s.Pending)
 	} else if s.Failed > 0 {
 		summary = fmt.Sprintf("Commit %s: CI %d/%d passed, %d failed", shortSHA, s.Passed, s.Total, s.Failed)
+	} else if s.Waiting > 0 {
+		summary = fmt.Sprintf("Commit %s: CI %d/%d passed, %d waiting", shortSHA, s.Passed, s.Total, s.Waiting)
 	} else {
 		summary = fmt.Sprintf("Commit %s: all %d CI checks passed", shortSHA, s.Total)
 	}
@@ -47,6 +50,7 @@ func commitInitialStateEvent(state *commit.State, now time.Time) Event {
 			"passed":  s.Passed,
 			"failed":  s.Failed,
 			"pending": s.Pending,
+			"waiting": s.Waiting,
 		},
 	}
 }

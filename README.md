@@ -48,7 +48,7 @@ Watch a pull request for state changes. If no PR number is given, the PR for the
 
 #### `gh watch commit <sha-or-url> [flags]`
 
-Watch a commit for CI status changes. Exits automatically when all checks complete.
+Watch a commit for CI status changes. Exits after the first `ci-failed` (as soon as any check fails, without waiting for the rest) or after `ci-passed` (every check completed successfully). If the commit already has a verdict when watching begins, it is reported right after `initial-state`.
 
 Accepts a bare SHA (uses the current repo) or a full GitHub commit URL:
 
@@ -141,8 +141,8 @@ The first event emitted is always `initial-state` — a snapshot of the resource
 | Event | Description |
 |-------|-------------|
 | `initial-state` | Snapshot of current state (always first, never triggers `--exit` or `--exit-on`) |
-| `ci-passed` | All required checks are passing |
-| `ci-failed` | A required check has failed |
+| `ci-passed` | Every check on the head commit completed with `success`, `skipped` or `neutral`; queued, running and waiting checks never count as passed |
+| `ci-failed` | A check on the head commit concluded `failure`, `timed_out`, `cancelled` or `startup_failure`; emitted on the first failure without waiting for the remaining checks, and once per head commit (again after a re-run fails anew) |
 | `review-submitted` | A review was submitted |
 | `comment-added` | A new comment was posted |
 | `merge-conflict-changed` | The PR's mergeable state changed |

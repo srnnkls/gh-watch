@@ -153,7 +153,7 @@ func TestDiff_CIFailed_Immediate(t *testing.T) {
 	}
 }
 
-func TestDiff_CIFailed_AllCompleteWithPriorFailure(t *testing.T) {
+func TestDiff_CIFailed_NotReEmittedWhenFailureAlreadyReported(t *testing.T) {
 	old := &pr.State{
 		Number: 1,
 		Status: "open",
@@ -172,12 +172,18 @@ func TestDiff_CIFailed_AllCompleteWithPriorFailure(t *testing.T) {
 	}
 	events := Diff(old, new)
 
-	// Should emit ci-failed because all checks are now complete and some failed
-	if len(events) != 1 {
-		t.Fatalf("expected 1 event, got %d", len(events))
+	if len(events) != 0 {
+		t.Fatalf("expected no events once the failure was reported, got %v", events)
 	}
-	if events[0].Event != CIFailed {
-		t.Errorf("expected CIFailed, got %s", events[0].Event)
+}
+
+func TestDiff_CIReportedAgainForNewHead(t *testing.T) {
+	failed := []checks.CheckRun{{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE"}}
+	old := &pr.State{Number: 1, Status: "open", HeadSHA: "aaa", CheckRuns: failed}
+	new := &pr.State{Number: 1, Status: "open", HeadSHA: "bbb", CheckRuns: failed}
+	events := Diff(old, new)
+	if len(events) != 1 || events[0].Event != CIFailed {
+		t.Fatalf("expected ci-failed for the new head, got %v", events)
 	}
 }
 

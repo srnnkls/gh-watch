@@ -7,85 +7,70 @@ import (
 	"github.com/justincampbell/gh-watch/internal/checks"
 )
 
-// diffCI compares old and new check runs and returns CI-related events.
-// Shared by both PR and commit diffing.
-func diffCI(oldChecks, newChecks []checks.CheckRun, now time.Time) []Event {
-	var events []Event
+// diffCI returns the aggregate CI events between two snapshots of a commit's checks.
+func diffCI(oldSHA string, oldChecks []checks.CheckRun, newSHA string, newChecks []checks.CheckRun, now time.Time) []Event {
+	oldAgg := checks.Aggregate(oldChecks)
+	sameHead := oldSHA == newSHA
 
-	// Emit ci-failed immediately when any check newly fails
-	oldMap := checks.BuildMap(oldChecks)
-	for _, check := range newChecks {
-		if check.IsFailed() {
-			oldCheck, existed := oldMap[check.Name]
-			if !existed || oldCheck.Conclusion != check.Conclusion {
-				events = append(events, Event{
-					Timestamp: now,
-					Event:     CIFailed,
-					Summary:   fmt.Sprintf("CI failed: %s", check.Name),
-					Details: map[string]interface{}{
-						"name": check.Name,
-						"url":  check.URL,
-					},
-				})
-				break
-			}
+	switch checks.Aggregate(newChecks) {
+	case checks.Failed:
+		failing := failedChecks(newChecks)
+		if sameHead && oldAgg == checks.Failed && reportedBefore(oldChecks, failing) {
+			return nil
+		}
+		return []Event{ciFailedEvent(failing, now)}
+	case checks.Passed:
+		if sameHead && oldAgg == checks.Passed {
+			return nil
+		}
+		return []Event{{
+			Timestamp: now,
+			Event:     CIAllPassed,
+			Summary:   "All CI checks passed",
+			Details:   map[string]interface{}{"checks": len(newChecks)},
+		}}
+	}
+	return nil
+}
+
+func failedChecks(runs []checks.CheckRun) []checks.CheckRun {
+	var failed []checks.CheckRun
+	for _, c := range runs {
+		if c.IsFailed() {
+			failed = append(failed, c)
 		}
 	}
+	return failed
+}
 
-	// Emit ci-passed or ci-failed when all checks complete
-	allCompleted := len(newChecks) > 0
-	anyFailed := false
-	var firstFailedName, firstFailedURL string
-	for _, check := range newChecks {
-		if check.Status != "COMPLETED" {
-			allCompleted = false
-		}
-		if check.IsFailed() {
-			anyFailed = true
-			if firstFailedName == "" {
-				firstFailedName = check.Name
-				firstFailedURL = check.URL
-			}
+// reportedBefore reports whether any currently failing check was already failing.
+func reportedBefore(oldChecks, failing []checks.CheckRun) bool {
+	old := checks.BuildMap(oldChecks)
+	for _, c := range failing {
+		if prev, ok := old[c.Name]; ok && prev.IsFailed() {
+			return true
 		}
 	}
-	if allCompleted && len(newChecks) > 0 {
-		oldAllCompleted := true
-		for _, c := range oldChecks {
-			if c.Status != "COMPLETED" {
-				oldAllCompleted = false
-				break
-			}
-		}
-		if !oldAllCompleted {
-			if anyFailed {
-				alreadyEmitted := false
-				for _, e := range events {
-					if e.Event == CIFailed {
-						alreadyEmitted = true
-						break
-					}
-				}
-				if !alreadyEmitted {
-					events = append(events, Event{
-						Timestamp: now,
-						Event:     CIFailed,
-						Summary:   fmt.Sprintf("CI failed: %s", firstFailedName),
-						Details: map[string]interface{}{
-							"name": firstFailedName,
-							"url":  firstFailedURL,
-						},
-					})
-				}
-			} else {
-				events = append(events, Event{
-					Timestamp: now,
-					Event:     CIAllPassed,
-					Summary:   "All CI checks passed",
-					Details:   map[string]interface{}{},
-				})
-			}
-		}
-	}
+	return false
+}
 
-	return events
+func ciFailedEvent(failing []checks.CheckRun, now time.Time) Event {
+	failures := make([]map[string]interface{}, 0, len(failing))
+	for _, c := range failing {
+		failures = append(failures, map[string]interface{}{"name": c.Name, "url": c.URL})
+	}
+	summary := fmt.Sprintf("CI failed: %s", failing[0].Name)
+	if len(failing) > 1 {
+		summary = fmt.Sprintf("CI failed: %s (+%d more)", failing[0].Name, len(failing)-1)
+	}
+	return Event{
+		Timestamp: now,
+		Event:     CIFailed,
+		Summary:   summary,
+		Details: map[string]interface{}{
+			"name":     failing[0].Name,
+			"url":      failing[0].URL,
+			"failures": failures,
+		},
+	}
 }

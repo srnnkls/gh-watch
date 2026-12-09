@@ -41,7 +41,7 @@ func Diff(old, new *pr.State) []Event {
 	}
 
 	// CI changes
-	events = append(events, diffCI(old.CheckRuns, new.CheckRuns, now)...)
+	events = append(events, diffCI(old.HeadSHA, old.CheckRuns, new.HeadSHA, new.CheckRuns, now)...)
 
 	// Review changes
 	if len(new.Reviews) > len(old.Reviews) {
@@ -142,6 +142,8 @@ func initialStateEvent(state *pr.State, now time.Time) Event {
 			parts = append(parts, fmt.Sprintf("CI: %d/%d passed, %d pending", s.Passed, s.Total, s.Pending))
 		} else if s.Failed > 0 {
 			parts = append(parts, fmt.Sprintf("CI: %d/%d passed, %d failed", s.Passed, s.Total, s.Failed))
+		} else if s.Waiting > 0 {
+			parts = append(parts, fmt.Sprintf("CI: %d/%d passed, %d waiting", s.Passed, s.Total, s.Waiting))
 		} else {
 			parts = append(parts, fmt.Sprintf("CI: all %d checks passed", s.Total))
 		}
@@ -197,6 +199,7 @@ func initialStateEvent(state *pr.State, now time.Time) Event {
 			"passed":            s.Passed,
 			"failed":            s.Failed,
 			"pending":           s.Pending,
+			"waiting":           s.Waiting,
 			"reviews":           len(state.Reviews),
 			"comments":          len(state.Comments),
 		},

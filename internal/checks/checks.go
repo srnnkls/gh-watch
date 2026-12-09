@@ -3,14 +3,69 @@ package checks
 // CheckRun represents a CI check or status context on a commit.
 type CheckRun struct {
 	Name       string
-	Status     string // "QUEUED", "IN_PROGRESS", "COMPLETED"
-	Conclusion string // "SUCCESS", "FAILURE", "NEUTRAL", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", ""
+	Status     string // "QUEUED", "IN_PROGRESS", "COMPLETED", "WAITING", "PENDING", "REQUESTED"
+	Conclusion string // "SUCCESS", "FAILURE", "NEUTRAL", "SKIPPED", "CANCELLED", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED", "STALE", ""
 	URL        string
+}
+
+// Outcome is the coarse state of a check, or of a set of checks.
+type Outcome string
+
+const (
+	Running Outcome = "running"
+	Waiting Outcome = "waiting"
+	Passed  Outcome = "passed"
+	Failed  Outcome = "failed"
+)
+
+// Outcome classifies the check; only a successful completion counts as passed.
+func (c CheckRun) Outcome() Outcome {
+	switch c.Status {
+	case "COMPLETED":
+		switch c.Conclusion {
+		case "SUCCESS", "NEUTRAL", "SKIPPED":
+			return Passed
+		case "FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE":
+			return Failed
+		default:
+			return Waiting
+		}
+	case "WAITING":
+		return Waiting
+	default:
+		return Running
+	}
 }
 
 // IsFailed returns true if the check concluded with a failure state.
 func (c CheckRun) IsFailed() bool {
-	return c.Conclusion == "FAILURE" || c.Conclusion == "TIMED_OUT" || c.Conclusion == "CANCELLED"
+	return c.Outcome() == Failed
+}
+
+// Aggregate is failed once any check failed and passed only once all passed.
+func Aggregate(runs []CheckRun) Outcome {
+	if len(runs) == 0 {
+		return Running
+	}
+	var running, waiting bool
+	for _, c := range runs {
+		switch c.Outcome() {
+		case Failed:
+			return Failed
+		case Running:
+			running = true
+		case Waiting:
+			waiting = true
+		}
+	}
+	switch {
+	case running:
+		return Running
+	case waiting:
+		return Waiting
+	default:
+		return Passed
+	}
 }
 
 // Summary holds aggregate CI check counts.
@@ -19,19 +74,21 @@ type Summary struct {
 	Passed  int
 	Failed  int
 	Pending int
+	Waiting int
 }
 
 // Summarize counts check states across a slice of CheckRuns.
 func Summarize(runs []CheckRun) Summary {
 	s := Summary{Total: len(runs)}
 	for _, c := range runs {
-		if c.Status == "COMPLETED" {
-			if c.IsFailed() {
-				s.Failed++
-			} else {
-				s.Passed++
-			}
-		} else {
+		switch c.Outcome() {
+		case Passed:
+			s.Passed++
+		case Failed:
+			s.Failed++
+		case Waiting:
+			s.Waiting++
+		default:
 			s.Pending++
 		}
 	}
