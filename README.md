@@ -70,6 +70,10 @@ gh watch commit abc1234
 gh watch commit https://github.com/owner/repo/commit/abc1234
 ```
 
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--since` | On start, also report check changes after this time: a duration ago (`2h`) or an RFC3339 time | none |
+
 #### `gh watch branch <name> [flags]`
 
 Watch a branch for new commits pushed to it.
