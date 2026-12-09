@@ -29,6 +29,7 @@ type State struct {
 	ReviewComments []ReviewComment
 	ReviewThreads  []ReviewThread
 	Timeline       []TimelineItem
+	Commits        []CommitRef // the most recent commits, oldest first
 
 	FetchedAt time.Time
 }
@@ -80,4 +81,46 @@ type TimelineItem struct {
 	Label     string
 	Reviewer  string
 	Reason    string
+}
+
+type CommitRef struct {
+	SHA         string
+	CommittedAt time.Time
+}
+
+// Before returns the state as it stood at t, as far as timestamps allow; review thread resolution is kept as is.
+func (s *State) Before(t time.Time) *State {
+	b := *s
+	b.FetchedAt = t
+	b.Reviews = before(s.Reviews, t, func(r Review) time.Time { return r.SubmittedAt })
+	b.Comments = before(s.Comments, t, func(c Comment) time.Time { return c.CreatedAt })
+	b.ReviewComments = before(s.ReviewComments, t, func(c ReviewComment) time.Time { return c.CreatedAt })
+	b.Timeline = before(s.Timeline, t, func(i TimelineItem) time.Time { return i.CreatedAt })
+	b.Commits = before(s.Commits, t, func(c CommitRef) time.Time { return c.CommittedAt })
+
+	if s.Status == "merged" && s.MergedAt.After(t) || s.Status == "closed" && s.ClosedAt.After(t) {
+		b.Status = "open"
+		b.MergedAt, b.ClosedAt = time.Time{}, time.Time{}
+	}
+
+	if n := len(s.Commits); n > 0 && s.Commits[n-1].SHA == s.HeadSHA && s.Commits[n-1].CommittedAt.After(t) {
+		b.HeadSHA = ""
+		if len(b.Commits) > 0 {
+			b.HeadSHA = b.Commits[len(b.Commits)-1].SHA
+		}
+		b.CheckRuns = nil
+	} else {
+		b.CheckRuns = checks.Before(s.CheckRuns, t)
+	}
+	return &b
+}
+
+func before[T any](items []T, t time.Time, at func(T) time.Time) []T {
+	var out []T
+	for _, item := range items {
+		if !at(item).After(t) {
+			out = append(out, item)
+		}
+	}
+	return out
 }

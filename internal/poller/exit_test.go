@@ -223,3 +223,35 @@ func TestRunResumesFromInitialAndSaves(t *testing.T) {
 		t.Errorf("expected the new snapshot to be saved, got %v", saved)
 	}
 }
+
+func TestRunSinceReportsEarlierEventsOnceAfterInitialState(t *testing.T) {
+	earlier := 0
+	var batches [][]events.Event
+	cfg := Config[int]{
+		Fetch: fetchInt,
+		Diff: func(old, _ *int) []events.Event {
+			if old == nil {
+				return []events.Event{{ID: "init", Event: events.InitialState}, {ID: "ci-failed:x", Event: events.CIFailed}}
+			}
+			return []events.Event{{ID: "comment:1", Event: events.CommentAdded}, {ID: "ci-failed:x", Event: events.CIFailed}}
+		},
+		Since:          func(*int) *int { return &earlier },
+		OnEvents:       func(e []events.Event) { batches = append(batches, e) },
+		Once:           true,
+		Strategy:       &FixedStrategy{Duration: time.Millisecond},
+		RetryNotifyOut: io.Discard,
+	}
+	if got := code(Run(context.Background(), cfg)); got != ExitFailure {
+		t.Fatalf("exit code %d", got)
+	}
+	if len(batches) != 1 {
+		t.Fatalf("expected one batch, got %v", batches)
+	}
+	var ids []string
+	for _, e := range batches[0] {
+		ids = append(ids, e.ID)
+	}
+	if len(ids) != 3 || ids[0] != "init" || ids[1] != "ci-failed:x" || ids[2] != "comment:1" {
+		t.Errorf("expected initial-state, the verdict once, then the earlier comment; got %v", ids)
+	}
+}

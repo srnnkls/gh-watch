@@ -45,6 +45,7 @@ func main() {
 		contains   string
 		afterMerge time.Duration
 		afterClose time.Duration
+		since      string
 	)
 
 	rootCmd := &cobra.Command{
@@ -92,13 +93,19 @@ func main() {
 			}
 			fetcher := pr.NewFetcher(client)
 			env := events.Env{
-				Failures: excerpt.Fetcher{API: client, Owner: owner, Repo: repoName}.Failures,
+				Failures: (&excerpt.Fetcher{API: client, Owner: owner, Repo: repoName}).Failures,
 				Compare: func(before, after string) string {
 					return pr.PushKind(client, owner, repoName, before, after)
 				},
 			}
 
+			sinceTime, err := parseSince(since, time.Now())
+			if err != nil {
+				return err
+			}
+
 			return watch(opts, client, fmt.Sprintf("pr:%s/%s#%d", owner, repoName, number), poller.Config[pr.State]{
+				Since: sinceFunc(sinceTime, (*pr.State).Before),
 				Fetch: func() (*pr.State, error) {
 					return fetcher.Fetch(owner, repoName, number)
 				},
@@ -138,9 +145,15 @@ func main() {
 				return err
 			}
 			fetcher := commit.NewFetcher(client)
-			env := events.Env{Failures: excerpt.Fetcher{API: client, Owner: owner, Repo: repoName}.Failures}
+			env := events.Env{Failures: (&excerpt.Fetcher{API: client, Owner: owner, Repo: repoName}).Failures}
+
+			sinceTime, err := parseSince(since, time.Now())
+			if err != nil {
+				return err
+			}
 
 			return watch(opts, client, fmt.Sprintf("commit:%s/%s@%s", owner, repoName, sha), poller.Config[commit.State]{
+				Since: sinceFunc(sinceTime, (*commit.State).Before),
 				Fetch: func() (*commit.State, error) {
 					return fetcher.Fetch(owner, repoName, sha)
 				},
@@ -207,6 +220,9 @@ func main() {
 	}
 	prCmd.Flags().DurationVar(&afterMerge, "after-merge", time.Hour, "Keep watching this long after the merge for late events (0: exit immediately)")
 	prCmd.Flags().DurationVar(&afterClose, "after-close", 24*time.Hour, "Keep watching this long after closing, in case it is reopened (0: exit immediately)")
+	for _, cmd := range []*cobra.Command{prCmd, commitCmd} {
+		cmd.Flags().StringVar(&since, "since", "", "Also report events newer than this duration ago (e.g. 2h) or RFC3339 time on start")
+	}
 	tagCmd.Flags().StringVar(&tagMatch, "match", "", "Glob to filter tag names (default: all tags)")
 	tagCmd.Flags().StringVar(&contains, "contains", "", "Only report tags whose commit contains this commit SHA")
 
@@ -267,6 +283,28 @@ func prVerdict(s *pr.State, afterMerge, afterClose time.Duration) (poller.Verdic
 		return poller.Verdict{Code: poller.ExitFailure, Deadline: since(s.ClosedAt, afterClose)}, true
 	}
 	return poller.Verdict{}, false
+}
+
+// parseSince accepts a duration before now or an RFC3339 time; empty means no --since.
+func parseSince(s string, now time.Time) (time.Time, error) {
+	if s == "" {
+		return time.Time{}, nil
+	}
+	if d, err := time.ParseDuration(s); err == nil {
+		return now.Add(-d), nil
+	}
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("invalid --since %q: want a duration like 2h or an RFC3339 time", s)
+	}
+	return t, nil
+}
+
+func sinceFunc[S any](t time.Time, before func(*S, time.Time) *S) func(*S) *S {
+	if t.IsZero() {
+		return nil
+	}
+	return func(s *S) *S { return before(s, t) }
 }
 
 func exitCode(err error) int {

@@ -12,3 +12,8 @@ type State struct {
 	CheckRuns []checks.CheckRun
 	FetchedAt time.Time
 }
+
+// Before returns the state as it stood at t.
+func (s *State) Before(t time.Time) *State {
+	return &State{SHA: s.SHA, CheckRuns: checks.Before(s.CheckRuns, t), FetchedAt: t}
+}

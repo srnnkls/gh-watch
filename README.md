@@ -52,6 +52,9 @@ After the PR is merged it keeps being watched for `--after-merge` (bots comment 
 |------|-------------|---------|
 | `--after-merge` | Keep watching this long after the merge; `0` exits immediately | `1h` |
 | `--after-close` | Keep watching this long after closing; `0` exits immediately | `24h` |
+| `--since` | On start, also report what happened after this time: a duration ago (`2h`) or an RFC3339 time | none |
+
+`--since` (on `pr` and `commit`) follows `initial-state` with the events newer than the given time, then continues live: comments, inline comments, reviews, timeline events, merge or close, checks that started or completed since, and a push when the head commit was committed since (the commit date stands in for the push time). Review thread resolutions carry no timestamp and are not replayed. With `--state` and an existing state file, the saved snapshot takes precedence over `--since`.
 
 #### `gh watch commit <sha-or-url> [flags]`
 

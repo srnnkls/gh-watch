@@ -84,6 +84,8 @@ func failedSection(lines []string) []string {
 type Fetcher struct {
 	API         *ghapi.Client
 	Owner, Repo string
+
+	described map[int64]checks.Failure
 }
 
 type job struct {
@@ -95,14 +97,24 @@ type job struct {
 }
 
 // Failures describes each failing check; excerpt errors are recorded, never returned.
-func (f Fetcher) Failures(failing []checks.CheckRun) []checks.Failure {
+func (f *Fetcher) Failures(failing []checks.CheckRun) []checks.Failure {
 	out := make([]checks.Failure, 0, len(failing))
 	jobs := 0
 	for _, c := range failing {
 		fl := checks.Failure{Name: c.Name, URL: c.URL}
 		if c.Kind == checks.KindCheckRun && c.App == "github-actions" && c.ID != 0 && jobs < maxJobs {
 			jobs++
-			f.describeJob(c.ID, &fl)
+			if known, ok := f.described[c.ID]; ok {
+				fl = known
+			} else {
+				f.describeJob(c.ID, &fl)
+				if fl.ExcerptError == "" {
+					if f.described == nil {
+						f.described = make(map[int64]checks.Failure)
+					}
+					f.described[c.ID] = fl
+				}
+			}
 		}
 		out = append(out, fl)
 	}

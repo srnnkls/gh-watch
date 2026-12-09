@@ -64,6 +64,9 @@ type Config[S any] struct {
 	// Initial is a snapshot saved by an earlier run; when set, the first poll diffs against it instead of starting fresh.
 	Initial *S
 
+	// Since returns the state as it was at an earlier time; the first fresh poll also reports what changed since then.
+	Since func(*S) *S
+
 	// Save is called with each snapshot after its events were emitted.
 	Save func(*S)
 
@@ -111,6 +114,9 @@ func Run[S any](ctx context.Context, cfg Config[S]) error {
 		}
 
 		detected := cfg.Diff(lastState, state)
+		if lastState == nil && cfg.Since != nil {
+			detected = appendNew(detected, cfg.Diff(cfg.Since(state), state))
+		}
 		lastState = state
 
 		if len(detected) > 0 && cfg.OnEvents != nil {
@@ -153,6 +159,20 @@ func Run[S any](ctx context.Context, cfg Config[S]) error {
 		case <-time.After(wait):
 		}
 	}
+}
+
+// appendNew appends the events of more whose ID is not already in events.
+func appendNew(evts, more []events.Event) []events.Event {
+	seen := make(map[string]bool, len(evts))
+	for _, e := range evts {
+		seen[e.ID] = true
+	}
+	for _, e := range more {
+		if !seen[e.ID] {
+			evts = append(evts, e)
+		}
+	}
+	return evts
 }
 
 // defaultRetryBudget is deliberately generous: a watch should outlive a

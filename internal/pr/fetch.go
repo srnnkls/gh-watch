@@ -49,6 +49,14 @@ type graphQLResponse struct {
 			Labels struct {
 				Nodes []struct{ Name string }
 			}
+			Commits struct {
+				Nodes []struct {
+					Commit struct {
+						Oid           string
+						CommittedDate time.Time
+					}
+				}
+			}
 			TimelineItems struct {
 				Nodes []struct {
 					TypeName          string `json:"__typename"`
@@ -98,6 +106,9 @@ const prQuery = `query PRState($owner: String!, $repo: String!, $number: Int!) {
 			}
 			labels(first: 100) {
 				nodes { name }
+			}
+			commits(last: 50) {
+				nodes { commit { oid committedDate } }
 			}
 			timelineItems(last: 50, itemTypes: [LABELED_EVENT, UNLABELED_EVENT, READY_FOR_REVIEW_EVENT, CONVERT_TO_DRAFT_EVENT, AUTO_MERGE_ENABLED_EVENT, AUTO_MERGE_DISABLED_EVENT, REVIEW_REQUESTED_EVENT]) {
 				nodes {
@@ -208,6 +219,9 @@ func (f *HybridFetcher) Fetch(owner, repo string, number int) (*State, error) {
 	}
 	if pr.MergedAt != nil {
 		state.MergedAt = *pr.MergedAt
+	}
+	for _, c := range pr.Commits.Nodes {
+		state.Commits = append(state.Commits, CommitRef{SHA: c.Commit.Oid, CommittedAt: c.Commit.CommittedDate})
 	}
 	for _, l := range pr.Labels.Nodes {
 		state.Labels = append(state.Labels, l.Name)

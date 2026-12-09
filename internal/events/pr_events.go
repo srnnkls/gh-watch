@@ -133,7 +133,10 @@ func diffPush(old, new *pr.State, env Env) []Event {
 		kind = env.Compare(old.HeadSHA, new.HeadSHA)
 	}
 	summary := fmt.Sprintf("Pushed %s → %s", shortSHA(old.HeadSHA), shortSHA(new.HeadSHA))
-	if kind == "force" {
+	switch {
+	case old.HeadSHA == "":
+		summary = fmt.Sprintf("Pushed %s", shortSHA(new.HeadSHA))
+	case kind == "force":
 		summary = fmt.Sprintf("Force-pushed %s → %s", shortSHA(old.HeadSHA), shortSHA(new.HeadSHA))
 	}
 	return []Event{{

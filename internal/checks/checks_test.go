@@ -103,3 +103,22 @@ func TestSettled(t *testing.T) {
 		})
 	}
 }
+
+func TestBefore(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	runs := []CheckRun{
+		{Name: "old", Status: "COMPLETED", Conclusion: "SUCCESS", StartedAt: t0.Add(-time.Hour), CompletedAt: t0.Add(-time.Minute)},
+		{Name: "straddles", Status: "COMPLETED", Conclusion: "FAILURE", StartedAt: t0.Add(-time.Minute), CompletedAt: t0.Add(time.Minute)},
+		{Name: "later", Status: "QUEUED", StartedAt: t0.Add(time.Minute)},
+	}
+	got := Before(runs, t0)
+	if len(got) != 2 {
+		t.Fatalf("expected the later check dropped, got %+v", got)
+	}
+	if got[0].Outcome() != Passed || got[1].Outcome() != Running {
+		t.Errorf("unexpected outcomes %s, %s", got[0].Outcome(), got[1].Outcome())
+	}
+	if runs[1].Outcome() != Failed {
+		t.Error("Before must not modify its input")
+	}
+}

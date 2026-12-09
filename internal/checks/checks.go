@@ -175,3 +175,20 @@ func Settled(runs []CheckRun, now time.Time) (Outcome, bool) {
 	}
 	return Aggregate(runs), true
 }
+
+// Before returns the checks as they stood at t: later checks are dropped, later completions undone.
+func Before(runs []CheckRun, t time.Time) []CheckRun {
+	var out []CheckRun
+	for _, c := range runs {
+		if c.StartedAt.After(t) {
+			continue
+		}
+		if c.CompletedAt.After(t) {
+			c.Status = "IN_PROGRESS"
+			c.Conclusion = ""
+			c.CompletedAt = time.Time{}
+		}
+		out = append(out, c)
+	}
+	return out
+}

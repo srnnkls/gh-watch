@@ -146,7 +146,7 @@ func TestFailures(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	f := Fetcher{API: &ghapi.Client{HTTP: srv.Client(), BaseURL: srv.URL + "/"}, Owner: "o", Repo: "r"}
+	f := &Fetcher{API: &ghapi.Client{HTTP: srv.Client(), BaseURL: srv.URL + "/"}, Owner: "o", Repo: "r"}
 	actions := func(id int64) checks.CheckRun {
 		return checks.CheckRun{ID: id, Kind: checks.KindCheckRun, App: "github-actions", Name: "job", URL: "https://details"}
 	}
@@ -173,5 +173,13 @@ func TestFailures(t *testing.T) {
 	}
 	if logRequests != maxJobs {
 		t.Errorf("expected %d log requests, got %d", maxJobs, logRequests)
+	}
+
+	again := f.Failures([]checks.CheckRun{actions(1), actions(2)})
+	if logRequests != maxJobs+1 {
+		t.Errorf("expected a described job to be reused and a failed one retried, got %d log requests", logRequests)
+	}
+	if !slices.Equal(again[0].Excerpt, got[0].Excerpt) {
+		t.Errorf("expected the reused excerpt, got %+v", again[0])
 	}
 }
