@@ -23,7 +23,7 @@
     registries = {
       github = {
         registry = "loqui",
-        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+        commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
     },
     created = true,
@@ -93,11 +93,11 @@
     registries = {
       ci = {
         registry = "loqui",
-        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+        commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
       github = {
         registry = "loqui",
-        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+        commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
     },
     containers = {
@@ -112,7 +112,7 @@
     registries = {
       go = {
         registry = "loqui",
-        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+        commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
     },
     text = {
@@ -125,7 +125,7 @@
     registries = {
       go = {
         registry = "loqui",
-        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+        commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
     },
     text = {
@@ -138,7 +138,7 @@
     registries = {
       common = {
         registry = "loqui",
-        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+        commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
     },
     text = {
@@ -151,7 +151,7 @@
     registries = {
       github = {
         registry = "loqui",
-        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+        commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
     },
     text = {
@@ -164,7 +164,7 @@
     registries = {
       common = {
         registry = "loqui",
-        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+        commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
     },
     text = {
@@ -177,7 +177,7 @@
     registries = {
       hk = {
         registry = "loqui",
-        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+        commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
     },
     text = {
@@ -208,7 +208,7 @@
     registries = {
       hk = {
         registry = "loqui",
-        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+        commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
     },
     containers = {
@@ -342,7 +342,7 @@
     registries = {
       hk = {
         registry = "loqui",
-        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+        commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
     },
     containers = {
@@ -383,7 +383,7 @@
     registries = {
       go = {
         registry = "loqui",
-        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+        commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
     },
     created = true,
@@ -392,7 +392,7 @@
     registries = {
       hk = {
         registry = "loqui",
-        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+        commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
     },
     text = {
@@ -431,6 +431,7 @@
         "tasks.test.depends[=\"test:*\"]" = { owned = "7f99be9a0fcfe66dd13d5880341407a252bb8192c9b33ffc1434cec9839843c6" },
         "tasks.test.description" = { owned = "b92e650084b966e3007af37522cd4e76db61b293264ce28ddf0feeaf2911f89f" },
         "tools.\"github:srnnkls/gens\"" = { owned = "191b701984800ada30555a776ee79ca2e3cd8e1186a6854295492d9739602550" },
+        "tools.go" = { owned = "e916da012c0d06ea7ed518daa80d7a516194ff446a32200aede1fec46eebccd2" },
         "tools.golangci-lint" = { owned = "ddd8b6a6967273a58e756f9e396a8bc26446016ad099dc24b7ecb01bc9ed021b" },
         "tools.goreleaser" = { owned = "3759b7574b1353f061ca831271797dd304be70a185f4d377ef88e40368d52df7" },
         "tools.hk" = { owned = "3b269e1ece970ba24802d56fa572af6ef4cd3bc14851156a20bd38ac16b527a0" },
@@ -483,6 +484,7 @@
       "tasks.test.depends[=\"test:*\"]" = "common/common.mise.tasks.test.depends",
       "tasks.test.description" = "common/common.mise.tasks.test.description",
       "tools.\"github:srnnkls/gens\"" = "common/common.mise.tools.\"github:srnnkls/gens\"",
+      "tools.go" = "go/go.tools.go",
       "tools.golangci-lint" = "go/go.tools.golangci-lint",
       "tools.goreleaser" = "go/go.tools.goreleaser",
       "tools.hk" = "common/common.mise.tools.hk",
@@ -494,15 +496,15 @@
     registries = {
       common = {
         registry = "loqui",
-        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+        commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
       github = {
         registry = "loqui",
-        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+        commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
       go = {
         registry = "loqui",
-        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+        commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
     },
     containers = {
@@ -551,7 +553,7 @@
     registries = {
       go = {
         registry = "loqui",
-        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+        commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
     },
     containers = {

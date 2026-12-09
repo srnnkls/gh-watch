@@ -9,7 +9,7 @@
     },
     loqui = {
       git = "https://github.com/srnnkls/loqui.git",
-      commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+      commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
     },
   },
 }
