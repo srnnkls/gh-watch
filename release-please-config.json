@@ -1,0 +1,57 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bump-minor-pre-major": true,
+  "changelog-sections": [
+    {
+      "section": "Features",
+      "type": "feat"
+    },
+    {
+      "section": "Bug Fixes",
+      "type": "fix"
+    },
+    {
+      "section": "Performance",
+      "type": "perf"
+    },
+    {
+      "section": "Refactor",
+      "type": "refactor"
+    },
+    {
+      "section": "Documentation",
+      "type": "docs"
+    },
+    {
+      "section": "Testing",
+      "type": "test"
+    },
+    {
+      "section": "Revert",
+      "type": "revert"
+    },
+    {
+      "section": "Miscellaneous Tasks",
+      "type": "build"
+    },
+    {
+      "section": "Miscellaneous Tasks",
+      "type": "ci"
+    },
+    {
+      "section": "Miscellaneous Tasks",
+      "type": "chore"
+    },
+    {
+      "section": "Miscellaneous Tasks",
+      "type": "style"
+    }
+  ],
+  "include-component-in-tag": false,
+  "initial-version": "0.1.0",
+  "packages": {
+    ".": {
+      "release-type": "go"
+    }
+  }
+}

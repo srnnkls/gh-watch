@@ -13,4 +13,5 @@ let loqui = import loqui in
   license = {
     terms = 'Mit { holder = "Justin Campbell", year = "2026" },
   },
+  go.release = 'GhExtension { version = "0.5.0" },
 }

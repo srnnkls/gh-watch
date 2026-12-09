@@ -13,6 +13,10 @@
       "check": "go mod tidy -diff",
       "fix": "go mod tidy",
       "glob": ["**/*.go", "**/go.mod", "**/go.sum", ".golangci.yml"]
+    },
+    "go-release": {
+      "check": "goreleaser check",
+      "glob": [".goreleaser.yaml"]
     }
   },
   "fixers": {

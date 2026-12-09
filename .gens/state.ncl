@@ -23,7 +23,7 @@
     registries = {
       github = {
         registry = "loqui",
-        commit = "a19fb62261b5f97fa17c0c701bed5331b7311643",
+        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
       },
     },
     created = true,
@@ -93,11 +93,11 @@
     registries = {
       ci = {
         registry = "loqui",
-        commit = "a19fb62261b5f97fa17c0c701bed5331b7311643",
+        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
       },
       github = {
         registry = "loqui",
-        commit = "a19fb62261b5f97fa17c0c701bed5331b7311643",
+        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
       },
     },
     containers = {
@@ -108,11 +108,24 @@
       permissions = 'Members,
     },
   },
+  ".github/workflows/release-please.yml" = {
+    registries = {
+      go = {
+        registry = "loqui",
+        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+      },
+    },
+    text = {
+      hash = "d1a2075e66baf28ec85321a6e553eb0bb5c207989020631233e56a64a38160fb",
+      origin = "go/go.outputs.\".github/workflows/release-please.yml\"",
+      source = 'registry,
+    },
+  },
   ".golangci.yml" = {
     registries = {
       go = {
         registry = "loqui",
-        commit = "a19fb62261b5f97fa17c0c701bed5331b7311643",
+        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
       },
     },
     text = {
@@ -125,7 +138,7 @@
     registries = {
       common = {
         registry = "loqui",
-        commit = "a19fb62261b5f97fa17c0c701bed5331b7311643",
+        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
       },
     },
     text = {
@@ -138,7 +151,7 @@
     registries = {
       github = {
         registry = "loqui",
-        commit = "a19fb62261b5f97fa17c0c701bed5331b7311643",
+        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
       },
     },
     text = {
@@ -151,7 +164,7 @@
     registries = {
       common = {
         registry = "loqui",
-        commit = "a19fb62261b5f97fa17c0c701bed5331b7311643",
+        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
       },
     },
     text = {
@@ -164,7 +177,7 @@
     registries = {
       hk = {
         registry = "loqui",
-        commit = "a19fb62261b5f97fa17c0c701bed5331b7311643",
+        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
       },
     },
     text = {
@@ -195,7 +208,7 @@
     registries = {
       hk = {
         registry = "loqui",
-        commit = "a19fb62261b5f97fa17c0c701bed5331b7311643",
+        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
       },
     },
     containers = {
@@ -228,6 +241,8 @@
         "fast.go-mod-tidy.glob[=\"**/go.mod\"]" = { owned = "97dae54a2faa618afa8748bf92737bbab4ed246eb557918f67ee47fe96e92c6e" },
         "fast.go-mod-tidy.glob[=\"**/go.sum\"]" = { owned = "906c436613722934579722952c61aab9e542b8902afb5a59f5f1dad3cd1a140e" },
         "fast.go-mod-tidy.glob[=\".golangci.yml\"]" = { owned = "d64c934f30dcda81c65cff52c2c72a62a877e18a0a1726bf6228af189921a51a" },
+        "fast.go-release.check" = { owned = "6fe4857bb6b1d14c316e5b00328ff50ac5e094645123059f690b79a5b9417e12" },
+        "fast.go-release.glob[=\".goreleaser.yaml\"]" = { owned = "8cce1c3d2462587c602307c79d432520ba82754ab13b2a3d991350e2895f7bf5" },
         "fixers.go-fix.fix" = { owned = "d39c5443b50f11488b15da3b9433e69306d030e53dcc334ff985deff61e2625d" },
         "fixers.go-fix.glob[=\"**/*.go\"]" = { owned = "acc14e7f121d20770e868f69158fd6487c1f099515397923d5ce908b15b81db6" },
         "fixers.go-fix.glob[=\"**/go.mod\"]" = { owned = "97dae54a2faa618afa8748bf92737bbab4ed246eb557918f67ee47fe96e92c6e" },
@@ -262,6 +277,8 @@
         "fast.go-lint.glob",
         "fast.go-mod-tidy",
         "fast.go-mod-tidy.glob",
+        "fast.go-release",
+        "fast.go-release.glob",
         "fixers",
         "fixers.go-fix",
         "fixers.go-fix.glob",
@@ -294,6 +311,8 @@
       "fast.go-mod-tidy.glob[=\"**/go.mod\"]" = "hk/hk.outputs.\".loqui/hk/layers/go.json\".fast.go-mod-tidy.glob",
       "fast.go-mod-tidy.glob[=\"**/go.sum\"]" = "hk/hk.outputs.\".loqui/hk/layers/go.json\".fast.go-mod-tidy.glob",
       "fast.go-mod-tidy.glob[=\".golangci.yml\"]" = "hk/hk.outputs.\".loqui/hk/layers/go.json\".fast.go-mod-tidy.glob",
+      "fast.go-release.check" = "hk/hk.outputs.\".loqui/hk/layers/go.json\".fast.go-release.check",
+      "fast.go-release.glob[=\".goreleaser.yaml\"]" = "hk/hk.outputs.\".loqui/hk/layers/go.json\".fast.go-release.glob",
       "fixers.go-fix.fix" = "hk/hk.outputs.\".loqui/hk/layers/go.json\".fixers.go-fix.fix",
       "fixers.go-fix.glob[=\"**/*.go\"]" = "hk/hk.outputs.\".loqui/hk/layers/go.json\".fixers.go-fix.glob",
       "fixers.go-fix.glob[=\"**/go.mod\"]" = "hk/hk.outputs.\".loqui/hk/layers/go.json\".fixers.go-fix.glob",
@@ -323,7 +342,7 @@
     registries = {
       hk = {
         registry = "loqui",
-        commit = "a19fb62261b5f97fa17c0c701bed5331b7311643",
+        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
       },
     },
     containers = {
@@ -334,6 +353,8 @@
       "fast.go-lint.glob" = 'Set,
       "fast.go-mod-tidy" = 'Members,
       "fast.go-mod-tidy.glob" = 'Set,
+      "fast.go-release" = 'Members,
+      "fast.go-release.glob" = 'Set,
       fixers = 'Members,
       "fixers.go-fix" = 'Members,
       "fixers.go-fix.glob" = 'Set,
@@ -349,11 +370,29 @@
     },
     created = true,
   },
+  ".release-please-manifest.json" = {
+    record = {
+      scheme = 'meros-1,
+      entries = {
+        "\".\"" = { seeded = "99f980892d5dcda14eb45933dd2ffcefadc1ca26aeef90025d3b733318b3fcc5" },
+      },
+    },
+    origins = {
+      "\".\"" = "go/go.outputs.\".release-please-manifest.json\".\".\"",
+    },
+    registries = {
+      go = {
+        registry = "loqui",
+        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+      },
+    },
+    created = true,
+  },
   "hk.pkl" = {
     registries = {
       hk = {
         registry = "loqui",
-        commit = "a19fb62261b5f97fa17c0c701bed5331b7311643",
+        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
       },
     },
     text = {
@@ -393,6 +432,7 @@
         "tasks.test.description" = { owned = "b92e650084b966e3007af37522cd4e76db61b293264ce28ddf0feeaf2911f89f" },
         "tools.\"github:srnnkls/gens\"" = { owned = "191b701984800ada30555a776ee79ca2e3cd8e1186a6854295492d9739602550" },
         "tools.golangci-lint" = { owned = "ddd8b6a6967273a58e756f9e396a8bc26446016ad099dc24b7ecb01bc9ed021b" },
+        "tools.goreleaser" = { owned = "3759b7574b1353f061ca831271797dd304be70a185f4d377ef88e40368d52df7" },
         "tools.hk" = { owned = "3b269e1ece970ba24802d56fa572af6ef4cd3bc14851156a20bd38ac16b527a0" },
         "tools.jactionlint" = { owned = "4da3a32e407f0547e5f68742271d356c7f9e8fd6a02e1dff1f1c58a6310690e7" },
         "tools.shellcheck" = { owned = "3b86e7201bc6023aba138a7b502b5a3d16d3bcc87fb95b1654b716a8a3ea2f6b" },
@@ -444,6 +484,7 @@
       "tasks.test.description" = "common/common.mise.tasks.test.description",
       "tools.\"github:srnnkls/gens\"" = "common/common.mise.tools.\"github:srnnkls/gens\"",
       "tools.golangci-lint" = "go/go.tools.golangci-lint",
+      "tools.goreleaser" = "go/go.tools.goreleaser",
       "tools.hk" = "common/common.mise.tools.hk",
       "tools.jactionlint" = "common/common.mise.tools.jactionlint",
       "tools.shellcheck" = "common/common.mise.tools.shellcheck",
@@ -453,15 +494,15 @@
     registries = {
       common = {
         registry = "loqui",
-        commit = "a19fb62261b5f97fa17c0c701bed5331b7311643",
+        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
       },
       github = {
         registry = "loqui",
-        commit = "a19fb62261b5f97fa17c0c701bed5331b7311643",
+        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
       },
       go = {
         registry = "loqui",
-        commit = "a19fb62261b5f97fa17c0c701bed5331b7311643",
+        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
       },
     },
     containers = {
@@ -480,6 +521,42 @@
       "tasks.test" = 'Members,
       "tasks.test.depends" = 'Set,
       tools = 'Members,
+    },
+    created = true,
+  },
+  "release-please-config.json" = {
+    record = {
+      scheme = 'meros-1,
+      entries = {
+        "\"$schema\"" = { seeded = "fa23e0b8a46ffa09ac2177d1ac0b5658050b9a42096aed2fdf40c762ad2645da" },
+        bump-minor-pre-major = { seeded = "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b" },
+        changelog-sections = { seeded = "7240b445ab16b651f594fb69f26114d56496d9170a19065e0e490a6c18676f3b" },
+        include-component-in-tag = { seeded = "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa" },
+        initial-version = { seeded = "8e633b4f41f99d4c388915bc852f2143cf4e9f5eaad70c76a81d4f4aa629eec1" },
+        "packages.\".\".release-type" = { seeded = "cdbca2a1e5e496bb4115ba35d19bfac361e6e4ba638e74c6a0552cd8c80c7795" },
+      },
+      containers = [
+        "packages",
+        "packages.\".\"",
+      ],
+    },
+    origins = {
+      "\"$schema\"" = "go/go.outputs.\"release-please-config.json\".\"$schema\"",
+      bump-minor-pre-major = "go/go.outputs.\"release-please-config.json\".bump-minor-pre-major",
+      changelog-sections = "go/go.outputs.\"release-please-config.json\".changelog-sections",
+      include-component-in-tag = "go/go.outputs.\"release-please-config.json\".include-component-in-tag",
+      initial-version = "go/go.outputs.\"release-please-config.json\".initial-version",
+      "packages.\".\".release-type" = "go/go.outputs.\"release-please-config.json\".packages.\".\".release-type",
+    },
+    registries = {
+      go = {
+        registry = "loqui",
+        commit = "33d0e2e805e61d8c1b31f7ea12c1a7ee96787167",
+      },
+    },
+    containers = {
+      packages = 'Members,
+      "packages.\".\"" = 'Members,
     },
     created = true,
   },
