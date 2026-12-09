@@ -49,8 +49,10 @@ Run with the **Monitor tool** (not `Bash` with `run_in_background`). The first n
 A `tag-created` event tells you the tag *exists* — not that its CI or deploy finished. To follow what happens after the tag, take the `sha` from the `tag-created` event and hand off to the commit watcher:
 
 ```
-gh watch commit <tag-sha> --exit-on ci-passed,ci-failed
+gh watch commit <tag-sha>
 ```
+
+It exits 0 on `ci-passed` and 1 on `ci-failed`.
 
 ## Flags
 
@@ -58,9 +60,29 @@ gh watch commit <tag-sha> --exit-on ci-passed,ci-failed
 |------|-------------|---------|
 | `--match <glob>` | Filter tag names (`*`, `?`, `[…]`) | all tags |
 | `--contains <sha>` | Only report tags whose commit contains this commit | |
-| `--interval <duration>` | Polling interval | `60s` |
+
+Common flags:
+
+| Flag | Description | Default |
+|------|-------------|---------|
+| `-R`, `--repo <[HOST/]OWNER/REPO>` | Repository to watch | current repository |
+| `--interval <duration>` | Polling interval (up to 10% jitter; stretched when the rate-limit quota runs low) | `60s` |
 | `--exit` | Exit after any state change | `false` |
 | `--exit-on <events>` | Exit after specific event types (comma-separated) | |
+| `--once` | Exit after the first event other than `initial-state` | `false` |
+| `--timeout <duration>` | Give up after this long and exit 124 | none |
+| `--exclude-self` | Drop events whose `actor` is the authenticated user | `false` |
+| `--state <file>` | Save the last snapshot after each poll; on start, report what changed since then instead of a fresh `initial-state` | none |
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | An `--exit`, `--exit-on` or `--once` event ended the watch |
+| `2` | Bad arguments, or the resource cannot be read (not found, no permission, not authenticated) |
+| `3` | GitHub stayed unreachable after retrying transient failures for 30 minutes |
+| `124` | `--timeout` elapsed |
+| `130` | Interrupted (SIGINT or SIGTERM) |
 
 ## Event types
 
