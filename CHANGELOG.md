@@ -1,0 +1,19 @@
+# Changelog
+
+## [0.5.1](https://github.com/srnnkls/gh-watch/compare/v0.5.0...v0.5.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **commit:** watch a fork's commit in the fork, and log polls under GH_WATCH_DEBUG ([2e352de](https://github.com/srnnkls/gh-watch/commit/2e352deb730de12c499481684a5cf66218cffc66))
+
+
+### Testing
+
+* **commit:** resolve repositories against a fixed gh config ([5ac3bbf](https://github.com/srnnkls/gh-watch/commit/5ac3bbf524b553c36f01e11e65f87f577357cc58))
+
+
+### Miscellaneous Tasks
+
+* pin Go through loqui's go package ([f05c89a](https://github.com/srnnkls/gh-watch/commit/f05c89a50b9f531d81db34c0125abd3d0832cdc4))
+* release through loqui's release-please flow as a gh extension ([f9b3a54](https://github.com/srnnkls/gh-watch/commit/f9b3a549c9cbee3995168b2495b55685a9dccc09))
