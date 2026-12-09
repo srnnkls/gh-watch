@@ -154,3 +154,27 @@ func TestLogin(t *testing.T) {
 		t.Errorf("Login = %q, %v", got, err)
 	}
 }
+
+func TestRateLimitTracksCoreQuota(t *testing.T) {
+	resource := "core"
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-RateLimit-Resource", resource)
+		w.Header().Set("X-RateLimit-Remaining", "120")
+		w.Header().Set("X-RateLimit-Limit", "5000")
+		_, _ = io.WriteString(w, `{}`)
+	})
+	if _, _, ok := c.RateLimit(); ok {
+		t.Error("expected no quota before any response")
+	}
+	var out struct{}
+	_ = c.Get("x", &out)
+	if remaining, limit, ok := c.RateLimit(); !ok || remaining != 120 || limit != 5000 {
+		t.Errorf("RateLimit = %d, %d, %v", remaining, limit, ok)
+	}
+	resource = "search"
+	c.SetCache(nil)
+	_ = c.Get("y", &out)
+	if remaining, _, _ := c.RateLimit(); remaining != 120 {
+		t.Errorf("expected other resources to be ignored, got %d", remaining)
+	}
+}

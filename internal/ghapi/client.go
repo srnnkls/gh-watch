@@ -31,6 +31,8 @@ type Client struct {
 	mu           sync.Mutex
 	cache        map[string]CacheEntry
 	pollInterval time.Duration
+	remaining    int
+	limit        int
 }
 
 // New returns a client authenticated like gh for its default host.
@@ -158,14 +160,27 @@ func (c *Client) do(url, accept string, conditional bool) ([]byte, http.Header, 
 	return body, resp.Header, nil
 }
 
+// RateLimit is the core REST quota left as of the last response, if one reported it.
+func (c *Client) RateLimit() (remaining, limit int, ok bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.remaining, c.limit, c.limit > 0
+}
+
 func (c *Client) observe(h http.Header) {
-	seconds, err := strconv.Atoi(h.Get("X-Poll-Interval"))
-	if err != nil || seconds <= 0 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if seconds, err := strconv.Atoi(h.Get("X-Poll-Interval")); err == nil && seconds > 0 {
+		c.pollInterval = time.Duration(seconds) * time.Second
+	}
+	if resource := h.Get("X-RateLimit-Resource"); resource != "" && resource != "core" {
 		return
 	}
-	c.mu.Lock()
-	c.pollInterval = time.Duration(seconds) * time.Second
-	c.mu.Unlock()
+	remaining, errR := strconv.Atoi(h.Get("X-RateLimit-Remaining"))
+	limit, errL := strconv.Atoi(h.Get("X-RateLimit-Limit"))
+	if errR == nil && errL == nil && limit > 0 {
+		c.remaining, c.limit = remaining, limit
+	}
 }
 
 var nextLinkRE = regexp.MustCompile(`<([^>]+)>;\s*rel="next"`)

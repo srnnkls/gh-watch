@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"os"
 	"slices"
 	"time"
@@ -27,10 +28,12 @@ func (s *FixedStrategy) Interval() time.Duration {
 	return s.Duration
 }
 
-// AdaptiveStrategy polls at Base, stretched to the server's requested poll interval when that is larger.
+// AdaptiveStrategy polls at Base or the server's larger poll interval, stretched when quota runs low, plus up to 10% jitter.
 type AdaptiveStrategy struct {
 	Base         time.Duration
 	PollInterval func() time.Duration
+	Quota        func() (remaining, limit int, ok bool)
+	Rand         func() float64 // in [0, 1); defaults to math/rand/v2
 }
 
 func (s *AdaptiveStrategy) Interval() time.Duration {
@@ -38,7 +41,21 @@ func (s *AdaptiveStrategy) Interval() time.Duration {
 	if s.PollInterval != nil {
 		d = max(d, s.PollInterval())
 	}
-	return d
+	if s.Quota != nil {
+		if remaining, limit, ok := s.Quota(); ok {
+			switch left := float64(remaining) / float64(limit); {
+			case left < 0.05:
+				d *= 10
+			case left < 0.15:
+				d *= 3
+			}
+		}
+	}
+	random := rand.Float64
+	if s.Rand != nil {
+		random = s.Rand
+	}
+	return d + time.Duration(float64(d)*0.1*random())
 }
 
 // Verdict is the exit code a watch ends with once its resource reached a terminal state, and when.

@@ -224,12 +224,15 @@ Checks cover check runs (latest per name), commit statuses (latest per context),
 
 Check runs, commit statuses, reviews and comments are read over the REST API with conditional requests: each endpoint's `ETag` is sent back as `If-None-Match`, and a `304 Not Modified` reuses the cached body without counting against the rate limit. Pull request metadata (state, mergeability, merge queue) is read over GraphQL, which has no conditional requests. When GitHub sends an `X-Poll-Interval` larger than `--interval`, the larger interval is used.
 
+Every interval gets up to 10% random jitter so parallel watchers spread out. When the remaining core REST quota drops below 15%, the interval is stretched 3x, below 5% 10x. A `Retry-After` header is honoured, and an exhausted primary rate limit (`X-RateLimit-Remaining: 0`) is waited out until `X-RateLimit-Reset`.
+
 ## Errors
 
 Transient GitHub failures are retried automatically with jittered exponential backoff, up to a 30-minute budget per poll — long enough to ride out a GitHub incident instead of aborting the watch. Treated as transient:
 
 - HTTP 5xx and 429
 - Secondary rate limits (403 with a `Retry-After` header, whose delay is honored)
+- An exhausted primary rate limit (403 or 429 with `X-RateLimit-Remaining: 0`, retried after `X-RateLimit-Reset`)
 - GraphQL `INTERNAL` errors, which GitHub returns with HTTP 200
 - Network errors, DNS failures, and request timeouts
 - Truncated or non-JSON response bodies

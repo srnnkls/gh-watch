@@ -61,18 +61,25 @@ func IsTransient(err error) bool {
 	return errors.As(err, &syntaxErr)
 }
 
-// RetryAfter returns how long GitHub asked us to wait, if it said.
+// RetryAfter returns how long GitHub asked us to wait: Retry-After, or until the reset of an exhausted rate limit.
 func RetryAfter(err error) (time.Duration, bool) {
 	var httpErr *api.HTTPError
 	if !errors.As(err, &httpErr) {
 		return 0, false
 	}
 
-	seconds, convErr := strconv.Atoi(strings.TrimSpace(httpErr.Headers.Get("Retry-After")))
-	if convErr != nil || seconds < 0 {
+	if seconds, convErr := strconv.Atoi(strings.TrimSpace(httpErr.Headers.Get("Retry-After"))); convErr == nil && seconds >= 0 {
+		return time.Duration(seconds) * time.Second, true
+	}
+
+	if strings.TrimSpace(httpErr.Headers.Get("X-RateLimit-Remaining")) != "0" {
 		return 0, false
 	}
-	return time.Duration(seconds) * time.Second, true
+	reset, convErr := strconv.ParseInt(strings.TrimSpace(httpErr.Headers.Get("X-RateLimit-Reset")), 10, 64)
+	if convErr != nil {
+		return 0, false
+	}
+	return max(time.Until(time.Unix(reset, 0)), time.Second), true
 }
 
 func isGraphQLInternal(err *api.GraphQLError) bool {

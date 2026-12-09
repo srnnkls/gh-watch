@@ -250,6 +250,7 @@ func watch[S any](opts options, client *ghapi.Client, resource string, cfg polle
 	strategy := &poller.AdaptiveStrategy{Base: opts.interval}
 	if client != nil {
 		strategy.PollInterval = client.PollInterval
+		strategy.Quota = client.RateLimit
 	}
 	cfg.Strategy = strategy
 

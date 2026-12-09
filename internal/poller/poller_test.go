@@ -210,9 +210,46 @@ func TestAdaptiveStrategyHonoursLargerPollInterval(t *testing.T) {
 		{30 * time.Second, 90 * time.Second, 90 * time.Second},
 	}
 	for _, tt := range tests {
-		s := &AdaptiveStrategy{Base: tt.base, PollInterval: func() time.Duration { return tt.hint }}
+		s := &AdaptiveStrategy{Base: tt.base, PollInterval: func() time.Duration { return tt.hint }, Rand: func() float64 { return 0 }}
 		if got := s.Interval(); got != tt.want {
 			t.Errorf("Interval(base %s, hint %s) = %s, want %s", tt.base, tt.hint, got, tt.want)
+		}
+	}
+}
+
+func TestAdaptiveStrategyStretchesOnLowQuota(t *testing.T) {
+	tests := []struct {
+		remaining, limit int
+		ok               bool
+		want             time.Duration
+	}{
+		{0, 0, false, time.Minute},
+		{4000, 5000, true, time.Minute},
+		{750, 5000, true, time.Minute},
+		{749, 5000, true, 3 * time.Minute},
+		{249, 5000, true, 10 * time.Minute},
+	}
+	for _, tt := range tests {
+		s := &AdaptiveStrategy{
+			Base:  time.Minute,
+			Quota: func() (int, int, bool) { return tt.remaining, tt.limit, tt.ok },
+			Rand:  func() float64 { return 0 },
+		}
+		if got := s.Interval(); got != tt.want {
+			t.Errorf("Interval(%d/%d) = %s, want %s", tt.remaining, tt.limit, got, tt.want)
+		}
+	}
+}
+
+func TestAdaptiveStrategyJitter(t *testing.T) {
+	s := &AdaptiveStrategy{Base: time.Minute, Rand: func() float64 { return 0.999 }}
+	if got := s.Interval(); got <= time.Minute || got >= 66*time.Second {
+		t.Errorf("expected up to 10%% jitter on top of 60s, got %s", got)
+	}
+	unseeded := &AdaptiveStrategy{Base: time.Minute}
+	for range 100 {
+		if got := unseeded.Interval(); got < time.Minute || got >= 66*time.Second {
+			t.Fatalf("jitter out of range: %s", got)
 		}
 	}
 }

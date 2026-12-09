@@ -93,3 +93,26 @@ func rateLimitedError() *api.HTTPError {
 func graphQLError(items ...api.GraphQLErrorItem) *api.GraphQLError {
 	return &api.GraphQLError{Errors: items}
 }
+
+func TestRetryAfterPrimaryRateLimit(t *testing.T) {
+	exhausted := func(remaining string, reset time.Time) *api.HTTPError {
+		return &api.HTTPError{StatusCode: http.StatusForbidden, Headers: http.Header{
+			"X-Ratelimit-Remaining": []string{remaining},
+			"X-Ratelimit-Reset":     []string{fmt.Sprint(reset.Unix())},
+		}}
+	}
+
+	got, ok := RetryAfter(exhausted("0", time.Now().Add(90*time.Second)))
+	if !ok || got < 80*time.Second || got > 90*time.Second {
+		t.Errorf("expected a wait until the reset, got %v, %v", got, ok)
+	}
+	if !IsTransient(exhausted("0", time.Now().Add(time.Minute))) {
+		t.Error("expected an exhausted rate limit to be transient")
+	}
+	if got, ok := RetryAfter(exhausted("0", time.Now().Add(-time.Minute))); !ok || got != time.Second {
+		t.Errorf("expected a past reset to wait 1s, got %v, %v", got, ok)
+	}
+	if _, ok := RetryAfter(exhausted("12", time.Now().Add(time.Minute))); ok {
+		t.Error("expected a 403 with quota left to stay permanent")
+	}
+}
