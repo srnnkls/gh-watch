@@ -255,3 +255,26 @@ func TestRunSinceReportsEarlierEventsOnceAfterInitialState(t *testing.T) {
 		t.Errorf("expected initial-state, the verdict once, then the earlier comment; got %v", ids)
 	}
 }
+
+func TestRunKeepDropsEventsBeforeTheyEndTheWatch(t *testing.T) {
+	var emitted []events.Event
+	cfg := Config[int]{
+		Fetch: fetchInt,
+		Diff: sequence(
+			[]events.Event{{Event: events.InitialState}},
+			[]events.Event{{Event: events.CommentAdded, Actor: "me"}},
+			[]events.Event{{Event: events.CommentAdded, Actor: "someone"}},
+		),
+		Keep:           func(e events.Event) bool { return e.Actor != "me" },
+		OnEvents:       func(e []events.Event) { emitted = append(emitted, e...) },
+		Once:           true,
+		Strategy:       &FixedStrategy{Duration: time.Millisecond},
+		RetryNotifyOut: io.Discard,
+	}
+	if got := code(Run(context.Background(), cfg)); got != ExitOK {
+		t.Fatalf("exit code %d", got)
+	}
+	if len(emitted) != 2 || emitted[1].Actor != "someone" {
+		t.Errorf("expected the own comment to be dropped, got %v", emitted)
+	}
+}

@@ -176,3 +176,14 @@ func nextLink(link string) string {
 	}
 	return ""
 }
+
+// Login returns the login of the authenticated user.
+func (c *Client) Login() (string, error) {
+	var user struct {
+		Login string `json:"login"`
+	}
+	if err := c.Get("user", &user); err != nil {
+		return "", fmt.Errorf("looking up the authenticated user: %w", err)
+	}
+	return user.Login, nil
+}

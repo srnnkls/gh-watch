@@ -141,3 +141,16 @@ func TestRawSkipsRevalidation(t *testing.T) {
 		t.Errorf("Raw must not populate the cache")
 	}
 }
+
+func TestLogin(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/user" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = io.WriteString(w, `{"login":"octocat"}`)
+	})
+	if got, err := c.Login(); err != nil || got != "octocat" {
+		t.Errorf("Login = %q, %v", got, err)
+	}
+}

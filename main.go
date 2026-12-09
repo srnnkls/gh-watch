@@ -36,6 +36,7 @@ type options struct {
 	timeout  time.Duration
 	repo     string
 	state    string
+	noSelf   bool
 }
 
 func main() {
@@ -60,6 +61,7 @@ func main() {
 	rootCmd.PersistentFlags().DurationVar(&opts.timeout, "timeout", 0, "Give up after this long and exit 124 (0: no timeout)")
 	rootCmd.PersistentFlags().StringVarP(&opts.repo, "repo", "R", "", "Repository as [HOST/]OWNER/REPO (default: current repository)")
 	rootCmd.PersistentFlags().StringVar(&opts.state, "state", "", "Save the last snapshot here after each poll and resume from it on start")
+	rootCmd.PersistentFlags().BoolVar(&opts.noSelf, "exclude-self", false, "Drop events whose actor is the authenticated user")
 	rootCmd.SilenceUsage = true
 	rootCmd.SilenceErrors = true
 
@@ -250,6 +252,20 @@ func watch[S any](opts options, client *ghapi.Client, resource string, cfg polle
 		strategy.PollInterval = client.PollInterval
 	}
 	cfg.Strategy = strategy
+
+	if opts.noSelf {
+		if client == nil {
+			var err error
+			if client, err = ghapi.New(); err != nil {
+				return err
+			}
+		}
+		self, err := client.Login()
+		if err != nil {
+			return err
+		}
+		cfg.Keep = func(e events.Event) bool { return !strings.EqualFold(e.Actor, self) }
+	}
 
 	if opts.state != "" {
 		file := statefile.File[S]{Path: opts.state, Resource: resource, API: client}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/cenkalti/backoff/v5"
@@ -67,6 +68,9 @@ type Config[S any] struct {
 	// Since returns the state as it was at an earlier time; the first fresh poll also reports what changed since then.
 	Since func(*S) *S
 
+	// Keep, when set, drops the events it returns false for before they are emitted or can end the watch.
+	Keep func(events.Event) bool
+
 	// Save is called with each snapshot after its events were emitted.
 	Save func(*S)
 
@@ -118,6 +122,9 @@ func Run[S any](ctx context.Context, cfg Config[S]) error {
 			detected = appendNew(detected, cfg.Diff(cfg.Since(state), state))
 		}
 		lastState = state
+		if cfg.Keep != nil {
+			detected = slices.DeleteFunc(detected, func(e events.Event) bool { return !cfg.Keep(e) })
+		}
 
 		if len(detected) > 0 && cfg.OnEvents != nil {
 			cfg.OnEvents(detected)
