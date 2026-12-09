@@ -2,6 +2,7 @@ package events
 
 import (
 	"testing"
+	"time"
 
 	"github.com/justincampbell/gh-watch/internal/checks"
 	"github.com/justincampbell/gh-watch/internal/commit"
@@ -229,8 +230,8 @@ func TestDiffCommit_CIFailedListsEveryFailure(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("expected 1 event, got %v", got)
 	}
-	failures, _ := got[0].Details["failures"].([]map[string]interface{})
-	if len(failures) != 2 || failures[1]["name"] != "test" {
+	failures, _ := got[0].Details["failures"].([]checks.Failure)
+	if len(failures) != 2 || failures[1].Name != "test" {
 		t.Errorf("expected both failures listed, got %v", got[0].Details["failures"])
 	}
 	if got[0].Summary != "CI failed: lint (+1 more)" {
@@ -286,5 +287,34 @@ func TestDiffCommit_ShortSHAInSummary(t *testing.T) {
 	expected := "Commit abc1234: CI 0/1 passed, 1 pending"
 	if events[0].Summary != expected {
 		t.Errorf("expected summary %q, got %q", expected, events[0].Summary)
+	}
+}
+
+func TestDiffCommit_CIFailedOrdersByCompletionAndUsesFailures(t *testing.T) {
+	early := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	new := &commit.State{SHA: "abc", CheckRuns: []checks.CheckRun{
+		{Name: "test", Status: "COMPLETED", Conclusion: "FAILURE", CompletedAt: early.Add(time.Minute)},
+		{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE", CompletedAt: early},
+	}}
+	var asked []string
+	env := Env{Failures: func(failing []checks.CheckRun) []checks.Failure {
+		var out []checks.Failure
+		for _, c := range failing {
+			asked = append(asked, c.Name)
+			out = append(out, checks.Failure{Name: c.Name, Excerpt: []string{"boom"}})
+		}
+		return out
+	}}
+
+	got := DiffCommitWith(&commit.State{SHA: "abc"}, new, env)
+	if len(got) != 1 || got[0].Summary != "CI failed: lint (+1 more)" {
+		t.Fatalf("expected the earliest failure first, got %v", got)
+	}
+	if len(asked) != 2 || asked[0] != "lint" {
+		t.Errorf("expected failures in completion order, got %v", asked)
+	}
+	failures := got[0].Details["failures"].([]checks.Failure)
+	if failures[0].Excerpt[0] != "boom" {
+		t.Errorf("expected the excerpt to be carried, got %+v", failures)
 	}
 }

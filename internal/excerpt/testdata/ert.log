@@ -1,0 +1,201 @@
+﻿2026-12-09T00:13:00.2854226Z Current runner version: '2.338.2'
+2026-12-09T00:13:00.2879557Z ##[group]Runner Image Provisioner
+2026-12-09T00:13:00.2880396Z Hosted Compute Agent
+2026-12-09T00:13:00.2881150Z Version: 20261111.635
+2026-12-09T00:13:00.2881770Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-09T00:13:35.1326074Z ./lisp/help/init/eldev
+2026-12-09T00:13:35.1326292Z ./lisp/help/init/cask
+2026-12-09T00:13:35.1326496Z ./lisp/help/link/
+2026-12-09T00:13:35.1326692Z ./lisp/help/link/add/
+2026-12-09T00:13:35.1326908Z ./lisp/help/link/add/success/
+2026-12-09T00:13:35.1327157Z ./lisp/help/link/add/success/eask
+2026-12-09T00:13:35.1327417Z ./lisp/help/link/add/success/pkg
+2026-12-09T00:13:35.1327684Z ./lisp/help/link/add/error
+2026-12-09T00:13:35.1327915Z ./lisp/help/link/delete
+2026-12-09T00:13:35.1328124Z ./lisp/help/source/
+2026-12-09T00:13:35.1328322Z ./lisp/help/source/add
+2026-12-09T00:13:35.1328537Z ./lisp/help/source/delete
+2026-12-09T00:13:35.1328754Z ./lisp/help/format/
+2026-12-09T00:13:51.4831963Z ##[group]Run eask compile
+2026-12-09T00:13:51.4832271Z [36;1meask compile[0m
+2026-12-09T00:13:51.4867361Z shell: /usr/bin/bash -e {0}
+2026-12-09T00:13:51.4867620Z env:
+2026-12-09T00:13:51.4867848Z   NIX_PATH: nixpkgs=channel:nixos-unstable
+2026-12-09T00:13:51.4868154Z   TMPDIR: /home/runner/work/_temp
+2026-12-09T00:13:51.4868402Z ##[endgroup]
+2026-12-09T00:13:51.6900277Z [32m[0m[32m✓[0m[32m Checking local archives `[0m[35mlocal[0m[32m`... [0m[0m[32mdone![0m
+2026-12-09T00:13:51.8309254Z Compiling /home/runner/work/memex.el/memex.el/memex.el... done [32m✓[0m
+2026-12-09T00:13:51.8449019Z Compiling /home/runner/work/memex.el/memex.el/memex-anchor.el... done [32m✓[0m
+2026-12-09T00:13:51.8637872Z Compiling /home/runner/work/memex.el/memex.el/memex-api.el... done [32m✓[0m
+2026-12-09T00:13:51.8912088Z Compiling /home/runner/work/memex.el/memex.el/memex-completion.el... done [32m✓[0m
+2026-12-09T00:13:51.9010771Z Compiling /home/runner/work/memex.el/memex.el/memex-core.el... done [32m✓[0m
+2026-12-09T00:13:51.9056042Z Compiling /home/runner/work/memex.el/memex.el/memex-embark.el... done [32m✓[0m
+2026-12-09T00:13:51.9188437Z Compiling /home/runner/work/memex.el/memex.el/memex-entry.el... done [32m✓[0m
+2026-12-09T00:13:51.9240108Z Compiling /home/runner/work/memex.el/memex.el/memex-evil.el... done [32m✓[0m
+2026-12-09T00:13:51.9571258Z Compiling /home/runner/work/memex.el/memex.el/memex-herdr.el... done [32m✓[0m
+2026-12-09T00:13:51.9592694Z Compiling /home/runner/work/memex.el/memex.el/memex-markdown.el... done [32m✓[0m
+2026-12-09T00:13:52.0367804Z Compiling /home/runner/work/memex.el/memex.el/memex-org.el... done [32m✓[0m
+2026-12-09T00:13:52.0846050Z Compiling /home/runner/work/memex.el/memex.el/memex-status.el... done [32m✓[0m
+2026-12-09T00:13:52.0928224Z Compiling /home/runner/work/memex.el/memex.el/memex-usage.el... done [32m✓[0m
+2026-12-09T00:13:52.1834534Z Compiling /home/runner/work/memex.el/memex.el/memex-view.el... done [32m✓[0m
+2026-12-09T00:13:52.1835351Z 
+2026-12-09T00:13:52.1835724Z [36m(Total of 14 files compiled, 0 skipped)[0m
+2026-12-09T00:13:52.1974281Z ##[group]Run eask run script test
+2026-12-09T00:13:52.1974659Z [36;1meask run script test[0m
+2026-12-09T00:13:52.2008861Z shell: /usr/bin/bash -e {0}
+2026-12-09T00:13:52.2009113Z env:
+2026-12-09T00:13:52.2009332Z   NIX_PATH: nixpkgs=channel:nixos-unstable
+2026-12-09T00:13:52.2009633Z   TMPDIR: /home/runner/work/_temp
+2026-12-09T00:13:52.2009882Z ##[endgroup]
+2026-12-09T00:13:52.4111456Z [32m[0m[32m✓[0m[32m Checking local archives `[0m[35mlocal[0m[32m`... [0m[0m[32mdone![0m
+2026-12-09T00:13:52.4578716Z [RUN]: eask test ert /home/runner/work/memex.el/memex.el/memex-tests.el 
+2026-12-09T00:13:52.4605857Z (node:5253) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+2026-12-09T00:13:52.4608061Z (Use `eask --trace-deprecation ...` to show where the warning was created)
+2026-12-09T00:13:52.6821463Z [32m[0m[32m✓[0m[32m Checking local archives `[0m[35mlocal[0m[32m`... [0m[0m[32mdone![0m
+2026-12-09T00:13:58.2085076Z [32mLoading package information... [0m[32mdone [0m[32m✓[0m[32m[0m[0m
+2026-12-09T00:13:58.2086050Z Loading /home/runner/work/memex.el/memex.el/memex-tests.el (source)...
+2026-12-09T00:13:58.7704351Z Running 348 tests (2026-12-09 00:13:58+0000, selector ‘t’)
+2026-12-09T00:13:58.7706124Z [32m   passed    1/348  memex-anchor-adopts-the-one-agent-working-where-the-session-did (0.000142 sec)[0m
+2026-12-09T00:13:58.7708259Z [32m   passed    2/348  memex-anchor-attaches-with-focus-following-control (0.000115 sec)[0m
+2026-12-09T00:13:58.7711172Z [32m   passed    3/348  memex-anchor-binds-itself-onto-the-viewer (0.000161 sec)[0m
+2026-12-09T00:13:58.7712129Z memex anchor: no pane is running this session, resuming it
+2026-12-09T00:13:58.7714477Z [32m   passed    4/348  memex-anchor-computes-resume-data-once (0.000172 sec)[0m
+2026-12-09T00:13:58.7718685Z [32m   passed    5/348  memex-anchor-enters-the-agents-own-terminal (0.000290 sec)[0m
+2026-12-09T00:13:58.7720804Z [32m   passed    6/348  memex-anchor-finds-a-session-already-attached (0.000077 sec)[0m
+2026-12-09T00:13:58.7722842Z [32m   passed    7/348  memex-anchor-forgets-a-session-whose-terminal-was-detached (0.000059 sec)[0m
+2026-12-09T00:13:58.7726890Z [32m   passed    8/348  memex-anchor-goto-answers-nil-for-a-record-not-on-screen (0.000196 sec)[0m
+2026-12-09T00:13:58.7729874Z [32m   passed    9/348  memex-anchor-goto-puts-point-where-the-terminal-drew-the-record (0.000146 sec)[0m
+2026-12-09T00:13:58.7733024Z [32m   passed   10/348  memex-anchor-joins-a-pane-on-the-session-it-reports (0.000165 sec)[0m
+2026-12-09T00:13:58.7738105Z [32m   passed   11/348  memex-anchor-land-moves-a-window-nobody-selected (0.000388 sec)[0m
+2026-12-09T00:13:58.7741106Z [32m   passed   12/348  memex-anchor-land-stamps-the-buffer-it-landed-in (0.000148 sec)[0m
+2026-12-09T00:13:58.7745291Z [32m   passed   13/348  memex-anchor-land-waits-for-the-first-terminal-frame (0.000230 sec)[0m
+2026-12-09T00:13:58.7748230Z [32m   passed   14/348  memex-anchor-locate-finds-a-record-the-terminal-restyled (0.000123 sec)[0m
+2026-12-09T00:13:58.7750833Z [32m   passed   15/348  memex-anchor-locate-probes-past-a-truncated-head (0.000104 sec)[0m
+2026-12-09T00:13:58.7753160Z [32m   passed   16/348  memex-anchor-locate-refuses-text-shorter-than-it-can-judge (0.000064 sec)[0m
+2026-12-09T00:13:58.7755743Z [32m   passed   17/348  memex-anchor-locate-refuses-unrelated-text (0.000116 sec)[0m
+2026-12-09T00:13:58.7758631Z [32m   passed   18/348  memex-anchor-locate-survives-a-word-split-across-a-column (0.000078 sec)[0m
+2026-12-09T00:13:58.7762842Z [32m   passed   19/348  memex-anchor-message-writes-to-the-agent-running-the-session (0.000263 sec)[0m
+2026-12-09T00:13:58.7766193Z [32m   passed   20/348  memex-anchor-on-screen-p-answers-without-a-position (0.000172 sec)[0m
+2026-12-09T00:13:58.7769620Z [32m   passed   21/348  memex-anchor-reads-a-record-without-attaching-by-default (0.000172 sec)[0m
+2026-12-09T00:13:58.7773034Z [32m   passed   22/348  memex-anchor-reports-a-start-that-refuses (0.000146 sec)[0m
+2026-12-09T00:13:58.7776248Z [32m   passed   23/348  memex-anchor-resolves-an-exact-session-without-reading-pane-screens (0.000127 sec)[0m
+2026-12-09T00:13:58.7778349Z [32m   passed   24/348  memex-anchor-resume-always-targets-the-live-terminal (0.000088 sec)[0m
+2026-12-09T00:13:58.7781694Z [32m   passed   25/348  memex-anchor-show-resolves-without-fetching-a-transcript-tail (0.000110 sec)[0m
+2026-12-09T00:13:58.7783054Z memex anchor: no pane is running this session and memex knows no way to, showing the indexed transcript
+2026-12-09T00:13:58.7784978Z [32m   passed   26/348  memex-anchor-shows-the-transcript-when-nothing-can-resume (0.000123 sec)[0m
+2026-12-09T00:13:58.7786617Z [32m   passed   27/348  memex-anchor-skeleton-drops-digits (0.000065 sec)[0m
+2026-12-09T00:13:58.7789800Z [32m   passed   28/348  memex-anchor-skeleton-keeps-only-letters-and-maps-them-back (0.000092 sec)[0m
+2026-12-09T00:13:58.7791698Z [32m   passed   29/348  memex-anchor-skeleton-of-empty-text-is-empty (0.000068 sec)[0m
+2026-12-09T00:13:58.7795459Z [32m   passed   30/348  memex-anchor-start-attaches-a-resumed-terminal-once (0.000177 sec)[0m
+2026-12-09T00:13:58.7796469Z memex anchor: no pane is running this session, resuming it
+2026-12-09T00:13:58.7798852Z [32m   passed   31/348  memex-anchor-starts-a-session-no-pane-is-running (0.000166 sec)[0m
+2026-12-09T00:13:58.7803117Z [32m   passed   32/348  memex-anchor-transcript-is-the-conversation-of-the-agent-running-it (0.000257 sec)[0m
+2026-12-09T00:13:58.7806613Z [32m   passed   33/348  memex-api-defines-a-non-interactive-wrapper-per-operation (0.000170 sec)[0m
+2026-12-09T00:13:58.7819480Z [32m   passed   34/348  memex-api-hands-back-the-process-memex-cancel-rpc-takes (0.001123 sec)[0m
+2026-12-09T00:13:58.8851269Z [32m   passed   35/348  memex-api-hands-multi-field-payloads-without-the-kind-tag (0.102934 sec)[0m
+2026-12-09T00:13:58.9373945Z [32m   passed   36/348  memex-api-hands-records-as-score-and-record-pairs (0.052073 sec)[0m
+2026-12-09T00:13:58.9377613Z   skipped   37/348  memex-api-live-requests-are-accepted-by-memex (0.000373 sec)
+2026-12-09T00:13:58.9934919Z [32m   passed   38/348  memex-api-never-reaches-into-the-ui-layer (0.055369 sec)[0m
+2026-12-09T00:13:59.0971524Z [32m   passed   39/348  memex-api-ping-and-index-send-nothing-beside-the-op (0.103471 sec)[0m
+2026-12-09T00:13:59.2521364Z [32m   passed   40/348  memex-api-propagates-every-error-class-unchanged (0.154751 sec)[0m
+2026-12-09T00:13:59.4079127Z [32m   passed   41/348  memex-api-recent-and-show-send-their-fields-as-siblings-of-op (0.155578 sec)[0m
+2026-12-09T00:13:59.4602956Z [32m   passed   42/348  memex-api-record-link-fields-stay-top-level (0.052164 sec)[0m
+2026-12-09T00:13:59.5127800Z [32m   passed   43/348  memex-api-record-timestamp-stays-epoch-milliseconds (0.052245 sec)[0m
+2026-12-09T00:13:59.6168307Z [32m   passed   44/348  memex-api-refuses-requests-above-the-server-caps (0.103904 sec)[0m
+2026-12-09T00:13:59.6690934Z [32m   passed   45/348  memex-api-search-always-sends-the-mandatory-spec-fields (0.052082 sec)[0m
+2026-12-09T00:14:17.7243568Z   (let ((buffer (memex-view-tests--open (memex-view-tests--records) me
+2026-12-09T00:14:17.7244653Z   (unwind-protect (let ((buffer (memex-view-tests--open (memex-view-te
+2026-12-09T00:14:17.7245684Z   (let ((other (generate-new-buffer "*memex view tests other*"))) (unw
+2026-12-09T00:14:17.7246710Z   (closure (so-long-predicate t) nil (let ((other (generate-new-buffer
+2026-12-09T00:14:17.7247771Z   ert--run-test-internal(#s(ert--test-execution-info :test #s(ert-test
+2026-12-09T00:14:17.7248724Z   ert-run-test(#s(ert-test :name memex-view-quit-keeps-the-window-it-w
+2026-12-09T00:14:17.7249579Z   ert-run-or-rerun-test(#s(ert--stats :selector t :tests ... :test-map
+2026-12-09T00:14:17.7250264Z   ert-run-tests(t #f(compiled-function (event-type &rest event-args) #
+2026-12-09T00:14:17.7250715Z   ert-run-tests-batch(nil)
+2026-12-09T00:14:17.7251029Z   ert-run-tests-batch-and-exit()
+2026-12-09T00:14:17.7251455Z   (let ((eask--ignore-error-p t)) (mapc #'load-file files) (ert-run-te
+2026-12-09T00:14:17.7252019Z   (cond (files (eask-pkg-init) (let ((eask--ignore-error-p t)) (mapc #
+2026-12-09T00:14:17.7252574Z   (let* ((patterns (eask-args)) (files (eask-expand-file-specs pattern
+2026-12-09T00:14:17.7253133Z   (let (inhibit-message) (run-hooks 'eask-before-command-hook) (run-ho
+2026-12-09T00:14:17.7253923Z   (let* ((command (eask-command)) (before (concat "eask-before-" comma
+2026-12-09T00:14:17.7254473Z   (if (not eask-file) (eask-help "core/init") (package-activate-all) (
+2026-12-09T00:14:17.7255031Z   (let ((eask--first-init-p (not (file-directory-p user-emacs-director
+2026-12-09T00:14:17.7255584Z   (let* ((user-emacs-directory (expand-file-name (concat ".eask/" emac
+2026-12-09T00:14:17.7256135Z   (cond ((eask-config-p) (let ((early-init-file (locate-user-emacs-fil
+2026-12-09T00:14:17.7256992Z   (let ((alist)) (let ((tail eask--command-list)) (while tail (let ((c
+2026-12-09T00:14:17.7257513Z   (let ((argv (eask-args)) load-file-name buffer-file-name) (let ((ali
+2026-12-09T00:14:17.7258059Z   (if eask--initialized-p (progn (let* ((patterns (eask-args)) (files 
+2026-12-09T00:14:17.7258622Z   (if eask-loading-file-p nil (if eask--initialized-p (progn (let* ((p
+2026-12-09T00:14:17.7259097Z   eval-buffer(#<buffer  *load*> nil "/home/runner/eask-snapshot/lisp/t
+2026-12-09T00:14:17.7259567Z   #f(compiled-function (buffer file) #<bytecode -0x1916ff70ebb8bd80>)(
+2026-12-09T00:14:17.7260067Z   load-with-code-conversion("/home/runner/eask-snapshot/lisp/test/ert.
+2026-12-09T00:14:17.7260698Z   command-line--load-script("/home/runner/eask-snapshot/lisp/test/ert.
+2026-12-09T00:14:17.7261168Z   command-line-1(("-scriptload" "/home/runner/eask-snapshot/lisp/test/
+2026-12-09T00:14:17.7261524Z   command-line()
+2026-12-09T00:14:17.7261740Z   normal-top-level()
+2026-12-09T00:14:17.7262069Z Test memex-view-quit-keeps-the-window-it-was-read-in condition:
+2026-12-09T00:14:17.7263137Z     (error "Window is dedicated to ‘*memex session caea32e0-f5ad-4906-9f1f-b9b7047bd7a1 (/tmp/memex-view-tests/caea32e0-f5ad-4906-9f1f-b9b7047bd7a1.jsonl)*’")
+2026-12-09T00:14:17.7478963Z [31m   FAILED  317/348  memex-view-quit-keeps-the-window-it-was-read-in (0.001343 sec) at memex-view-tests.el:428[0m
+2026-12-09T00:14:17.7497504Z [32m   passed  318/348  memex-view-quit-takes-an-unrecorded-window-it-opened (0.001759 sec)[0m
+2026-12-09T00:14:17.7514474Z [32m   passed  319/348  memex-view-quit-takes-the-window-it-opened-with-it (0.001504 sec)[0m
+2026-12-09T00:14:17.7534138Z [32m   passed  320/348  memex-view-record-at-point-returns-the-record-point-is-in (0.001808 sec)[0m
+2026-12-09T00:14:17.7539780Z [32m   passed  321/348  memex-view-record-buffer-draws-one-record-under-no-session (0.000485 sec)[0m
+2026-12-09T00:14:17.7555524Z [32m   passed  322/348  memex-view-refresh-abandons-the-one-still-out (0.001406 sec)[0m
+2026-12-09T00:14:17.7575800Z [32m   passed  323/348  memex-view-refresh-appends-what-the-session-added (0.001874 sec)[0m
+2026-12-09T00:14:17.7589469Z [32m   passed  324/348  memex-view-refresh-at-the-end-leaves-the-older-chunks-to-the-fill (0.001208 sec)[0m
+2026-12-09T00:14:17.7610159Z [32m   passed  325/348  memex-view-refresh-follows-a-reader-at-the-end (0.001933 sec)[0m
+2026-12-09T00:14:17.7631285Z [32m   passed  326/348  memex-view-refresh-joins-a-result-to-the-call-already-drawn (0.001947 sec)[0m
+2026-12-09T00:14:17.7644713Z memex: details shown
+2026-12-09T00:14:17.7653198Z [32m   passed  327/348  memex-view-refresh-keeps-the-filters-and-details (0.002012 sec)[0m
+2026-12-09T00:14:17.7660038Z [32m   passed  328/348  memex-view-refresh-leaves-a-buffer-without-a-session-alone (0.000535 sec)[0m
+2026-12-09T00:14:17.7681247Z [32m   passed  329/348  memex-view-refresh-leaves-a-parked-reader-where-it-was (0.001972 sec)[0m
+2026-12-09T00:14:17.7705378Z [32m   passed  330/348  memex-view-refresh-redraws-a-session-that-shrank (0.002245 sec)[0m
+2026-12-09T00:14:17.7721797Z [32m   passed  331/348  memex-view-refreshes-a-transcript-coming-into-the-foreground (0.001467 sec)[0m
+2026-12-09T00:14:17.7728953Z [32m   passed  332/348  memex-view-renders-cleaned-text (0.000624 sec)[0m
+2026-12-09T00:14:17.7750871Z [32m   passed  333/348  memex-view-renders-every-record-under-the-record-property (0.002003 sec)[0m
+2026-12-09T00:14:17.7759850Z [32m   passed  334/348  memex-view-renders-the-markdown-an-agent-wrote (0.000775 sec)[0m
+2026-12-09T00:14:17.7777100Z [32m   passed  335/348  memex-view-renders-the-prose-of-a-chunk-as-it-is-drawn (0.001553 sec)[0m
+2026-12-09T00:14:17.7790502Z [32m   passed  336/348  memex-view-reopening-and-killing-cancel-pending-fill (0.001209 sec)[0m
+2026-12-09T00:14:17.7806522Z [32m   passed  337/348  memex-view-search-in-session-narrows-to-this-session-alone (0.001436 sec)[0m
+2026-12-09T00:14:17.7825165Z [32m   passed  338/348  memex-view-section-bounds-span-a-message-and-a-tool-block (0.001650 sec)[0m
+2026-12-09T00:14:17.7852617Z [32m   passed  339/348  memex-view-session-buffer-answers-the-registry-on-the-compound-key (0.002626 sec)[0m
+2026-12-09T00:14:17.7877930Z [32m   passed  340/348  memex-view-session-displays-through-the-function-it-was-given (0.002363 sec)[0m
+2026-12-09T00:14:17.7895179Z [32m   passed  341/348  memex-view-session-puts-point-on-the-record-it-was-given (0.001564 sec)[0m
+2026-12-09T00:14:17.7913682Z [32m   passed  342/348  memex-view-session-selects-the-window-it-shows-the-record-in (0.001679 sec)[0m
+2026-12-09T00:14:17.7929262Z [32m   passed  343/348  memex-view-sets-every-entry-off-the-left-edge (0.001426 sec)[0m
+2026-12-09T00:14:17.7949555Z [32m   passed  344/348  memex-view-sets-up-a-mode-once-not-once-per-record (0.001902 sec)[0m
+2026-12-09T00:14:17.7960695Z [32m   passed  345/348  memex-view-shows-a-call-and-its-result-as-one-section (0.000962 sec)[0m
+2026-12-09T00:14:17.7971457Z [32m   passed  346/348  memex-view-shows-a-pasted-transcript-as-it-was-written (0.000927 sec)[0m
+2026-12-09T00:14:17.7986008Z [32m   passed  347/348  memex-view-shows-the-metadata-as-an-aligned-block (0.001322 sec)[0m
+2026-12-09T00:14:17.7998596Z memex: this session renders no record 404404
+2026-12-09T00:14:17.8002082Z [32m   passed  348/348  memex-view-stays-put-where-a-hit-is-not-in-this-session (0.001437 sec)[0m
+2026-12-09T00:14:17.8002765Z 
+2026-12-09T00:14:17.8003216Z Ran 348 tests, 344 results as expected, 1 unexpected, 3 skipped (2026-12-09 00:14:17+0000, 19.029948 sec)
+2026-12-09T00:14:17.8004019Z 
+2026-12-09T00:14:17.8004156Z 1 unexpected results:
+2026-12-09T00:14:17.8006405Z [31m   FAILED  memex-view-quit-keeps-the-window-it-was-read-in[0m
+2026-12-09T00:14:17.8006976Z 
+2026-12-09T00:14:17.8007134Z 3 skipped results:
+2026-12-09T00:14:17.8007665Z   SKIPPED  memex-api-live-requests-are-accepted-by-memex
+2026-12-09T00:14:17.8008786Z   SKIPPED  memex-core-live-ping-answers-with-protocol-1
+2026-12-09T00:14:17.8010098Z   SKIPPED  memex-tests-live-memex-still-answers-the-recorded-shape
+2026-12-09T00:14:17.8010664Z 
+2026-12-09T00:14:17.8199950Z ##[error]Process completed with exit code 1.
+2026-12-09T00:14:17.8313995Z Post job cleanup.
+2026-12-09T00:14:17.9213584Z [command]/usr/bin/git version
+2026-12-09T00:14:17.9261904Z git version 2.56.1
+2026-12-09T00:14:17.9303766Z Temporarily overriding HOME='/home/runner/work/_temp/04f9de91-de37-4936-be56-dcf81108a927' before making global git config changes
+2026-12-09T00:14:17.9305206Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-09T00:14:17.9309469Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/memex.el/memex.el
+2026-12-09T00:14:17.9353847Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-09T00:14:17.9392862Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-09T00:14:17.9714552Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-09T00:14:17.9748081Z http.https://github.com/.extraheader
+2026-12-09T00:14:17.9760497Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-09T00:14:17.9800290Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-09T00:14:18.0163130Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-09T00:14:18.0207323Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-09T00:14:18.0725460Z Cleaning up orphan processes
+2026-12-09T00:14:18.1091624Z Terminate orphan process: pid (5464) (memex-stub)
+2026-12-09T00:14:18.1123586Z Terminate orphan process: pid (5465) (sleep)
+2026-12-09T00:14:18.1189121Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, emacs-eask/setup-eask@master. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

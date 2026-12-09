@@ -142,3 +142,12 @@ func StatusContextStateToConclusion(s string) string {
 		return s
 	}
 }
+
+// Failure describes a failed check for a ci-failed event.
+type Failure struct {
+	Name         string   `json:"name"`
+	URL          string   `json:"url"`
+	Step         string   `json:"step,omitempty"`
+	Excerpt      []string `json:"excerpt,omitempty"`
+	ExcerptError string   `json:"excerpt_error,omitempty"`
+}

@@ -1,0 +1,107 @@
+﻿2026-12-09T00:12:56.2441888Z Current runner version: '2.338.2'
+2026-12-09T00:12:56.2462709Z ##[group]Runner Image Provisioner
+2026-12-09T00:12:56.2463314Z Hosted Compute Agent
+2026-12-09T00:12:56.2463750Z Version: 20261111.635
+2026-12-09T00:12:56.2464176Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-09T00:13:13.8837877Z ./lisp/help/lint/package
+2026-12-09T00:13:13.8838009Z ./lisp/help/lint/regexps
+2026-12-09T00:13:13.8838134Z ./LICENSE
+2026-12-09T00:13:13.8844905Z ##[endgroup]
+2026-12-09T00:13:13.8855731Z [command]/home/runner/eask-snapshot/eask --version
+2026-12-09T00:13:13.9433301Z 0.12.10
+2026-12-09T00:13:13.9582012Z ##[group]Run eask install-deps --dev --force
+2026-12-09T00:13:13.9582241Z [36;1meask install-deps --dev --force[0m
+2026-12-09T00:13:13.9614563Z shell: /usr/bin/bash -e {0}
+2026-12-09T00:13:13.9614719Z env:
+2026-12-09T00:13:13.9614852Z   NIX_PATH: nixpkgs=channel:nixos-unstable
+2026-12-09T00:13:13.9615023Z   TMPDIR: /home/runner/work/_temp
+2026-12-09T00:13:13.9615170Z ##[endgroup]
+2026-12-09T00:13:14.1974559Z [32m[0m[32m✓[0m[32m Checking local archives `[0m[35mlocal[0m[32m`... [0m[0m[32mdone![0m
+2026-12-09T00:13:17.1837518Z [32mLoading package information... [0m[32mdone [0m[32m✓[0m[32m[0m[0m
+2026-12-09T00:13:17.1838019Z [37mInstalling required external packages...[0m
+2026-12-09T00:13:17.6837220Z   - [1/1] Installing [32mpackage-build[0m ([33m20261101.1116[0m)... done [32m✓[0m
+2026-12-09T00:13:18.0095900Z Building temporary archives (this may take a while)... done [32m✓[0m
+2026-12-09T00:13:19.1783445Z [32mLoading package information... [0m[32mdone [0m[32m✓[0m[32m[0m[0m
+2026-12-09T00:13:19.1783958Z [37mInstalling 3 package dependencies...[0m
+2026-12-09T00:13:19.1784165Z 
+2026-12-09T00:13:19.2579212Z   - [1/3] Installing [32mlectio[0m ([33m0.1.0.0.20261008.5[0m)... done [32m✓[0m
+2026-12-09T00:13:19.7279363Z   - [2/3] Installing [32mmagit-section[0m ([33m20261107.2107[0m)... done [32m✓[0m
+2026-12-09T00:13:20.0615325Z   - [3/3] Reinstalling [32mtransient[0m ([33m20261113.1458[0m)... done [32m✓[0m
+2026-12-09T00:13:20.0616003Z 
+2026-12-09T00:13:20.0616131Z [36m(Total of 2 dependencies installed, 1 skipped)[0m
+2026-12-09T00:13:20.0616274Z 
+2026-12-09T00:13:20.0616379Z [37mInstalling 3 development dependencies...[0m
+2026-12-09T00:13:20.0616511Z 
+2026-12-09T00:13:20.3869936Z   - [1/3] Installing [32membark[0m ([33m20260610.302[0m)... done [32m✓[0m
+2026-12-09T00:13:21.4232253Z   - [2/3] Installing [32mevil[0m ([33m20261116.845[0m)... done [32m✓[0m
+2026-12-09T00:13:21.6201513Z   - [3/3] Installing [32mmarginalia[0m ([33m20261010.1524[0m)... done [32m✓[0m
+2026-12-09T00:13:21.6201763Z 
+2026-12-09T00:13:21.6201887Z [36m(Total of 3 dependencies installed, 0 skipped)[0m
+2026-12-09T00:13:21.6412087Z ##[group]Run eask lint checkdoc --strict
+2026-12-09T00:13:21.6412298Z [36;1meask lint checkdoc --strict[0m
+2026-12-09T00:13:21.6441635Z shell: /usr/bin/bash -e {0}
+2026-12-09T00:13:21.6441781Z env:
+2026-12-09T00:13:21.6441906Z   NIX_PATH: nixpkgs=channel:nixos-unstable
+2026-12-09T00:13:21.6442091Z   TMPDIR: /home/runner/work/_temp
+2026-12-09T00:13:21.6442235Z ##[endgroup]
+2026-12-09T00:13:21.7769380Z [32m[0m[32m✓[0m[32m Checking local archives `[0m[35mlocal[0m[32m`... [0m[0m[32mdone![0m
+2026-12-09T00:13:21.7900211Z `[32mmemex.el[0m` with checkdoc (0.6.2)
+2026-12-09T00:13:21.8391611Z No issues found
+2026-12-09T00:13:21.8391803Z 
+2026-12-09T00:13:21.8392195Z `[32mmemex-anchor.el[0m` with checkdoc (0.6.2)
+2026-12-09T00:13:21.8592287Z No issues found
+2026-12-09T00:13:21.8592644Z 
+2026-12-09T00:13:21.8593128Z `[32mmemex-api.el[0m` with checkdoc (0.6.2)
+2026-12-09T00:13:21.8732793Z No issues found
+2026-12-09T00:13:21.8732935Z 
+2026-12-09T00:13:21.8733330Z `[32mmemex-completion.el[0m` with checkdoc (0.6.2)
+2026-12-09T00:13:21.8860700Z No issues found
+2026-12-09T00:13:21.8860823Z 
+2026-12-09T00:13:21.8861053Z `[32mmemex-core.el[0m` with checkdoc (0.6.2)
+2026-12-09T00:13:21.8960744Z No issues found
+2026-12-09T00:13:21.8960928Z 
+2026-12-09T00:13:21.8961219Z `[32mmemex-embark.el[0m` with checkdoc (0.6.2)
+2026-12-09T00:13:21.9045506Z No issues found
+2026-12-09T00:13:21.9045665Z 
+2026-12-09T00:13:21.9046100Z `[32mmemex-entry.el[0m` with checkdoc (0.6.2)
+2026-12-09T00:13:21.9155078Z No issues found
+2026-12-09T00:13:21.9155232Z 
+2026-12-09T00:13:21.9156278Z `[32mmemex-evil.el[0m` with checkdoc (0.6.2)
+2026-12-09T00:13:21.9227229Z [31mmemex-evil.el:102: Symbols t and nil should not appear in single quotes[0m
+2026-12-09T00:13:21.9241122Z 
+2026-12-09T00:13:21.9241435Z `[32mmemex-herdr.el[0m` with checkdoc (0.6.2)
+2026-12-09T00:13:21.9395880Z No issues found
+2026-12-09T00:13:21.9396067Z 
+2026-12-09T00:13:21.9396451Z `[32mmemex-markdown.el[0m` with checkdoc (0.6.2)
+2026-12-09T00:13:21.9473142Z No issues found
+2026-12-09T00:13:21.9473311Z 
+2026-12-09T00:13:21.9473808Z `[32mmemex-org.el[0m` with checkdoc (0.6.2)
+2026-12-09T00:13:21.9563463Z No issues found
+2026-12-09T00:13:21.9563624Z 
+2026-12-09T00:13:21.9564271Z `[32mmemex-status.el[0m` with checkdoc (0.6.2)
+2026-12-09T00:13:21.9907257Z No issues found
+2026-12-09T00:13:21.9907431Z 
+2026-12-09T00:13:21.9907833Z `[32mmemex-usage.el[0m` with checkdoc (0.6.2)
+2026-12-09T00:13:22.0005363Z No issues found
+2026-12-09T00:13:22.0005555Z 
+2026-12-09T00:13:22.0005933Z `[32mmemex-view.el[0m` with checkdoc (0.6.2)
+2026-12-09T00:13:22.0363485Z No issues found
+2026-12-09T00:13:22.0363622Z 
+2026-12-09T00:13:22.0363942Z [36m(Total of 14 files have checked)[0m
+2026-12-09T00:13:22.0440136Z ##[error]Process completed with exit code 1.
+2026-12-09T00:13:22.0529458Z Post job cleanup.
+2026-12-09T00:13:22.1163339Z [command]/usr/bin/git version
+2026-12-09T00:13:22.1199557Z git version 2.56.1
+2026-12-09T00:13:22.1224117Z Temporarily overriding HOME='/home/runner/work/_temp/0dacf70a-579a-4b16-9edf-2bfb7b8848d4' before making global git config changes
+2026-12-09T00:13:22.1225119Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-09T00:13:22.1227586Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/memex.el/memex.el
+2026-12-09T00:13:22.1266230Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-09T00:13:22.1299927Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-09T00:13:22.1581212Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-09T00:13:22.1613241Z http.https://github.com/.extraheader
+2026-12-09T00:13:22.1619028Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-09T00:13:22.1660629Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-09T00:13:22.1924714Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-09T00:13:22.1955718Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-09T00:13:22.2314489Z Cleaning up orphan processes
+2026-12-09T00:13:22.2607217Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, emacs-eask/setup-eask@master. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

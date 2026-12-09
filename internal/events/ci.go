@@ -1,14 +1,16 @@
 package events
 
 import (
+	"cmp"
 	"fmt"
-	"time"
+	"slices"
 
 	"github.com/justincampbell/gh-watch/internal/checks"
 )
 
 // diffCI returns the aggregate CI events between two snapshots of a commit's checks.
-func diffCI(oldSHA string, oldChecks []checks.CheckRun, newSHA string, newChecks []checks.CheckRun, now time.Time) []Event {
+func diffCI(oldSHA string, oldChecks []checks.CheckRun, newSHA string, newChecks []checks.CheckRun, env Env) []Event {
+	now := env.now()
 	oldAgg := checks.Aggregate(oldChecks)
 	sameHead := oldSHA == newSHA
 
@@ -18,7 +20,7 @@ func diffCI(oldSHA string, oldChecks []checks.CheckRun, newSHA string, newChecks
 		if sameHead && oldAgg == checks.Failed && reportedBefore(oldChecks, failing) {
 			return nil
 		}
-		return []Event{ciFailedEvent(failing, now)}
+		return []Event{ciFailedEvent(failing, env)}
 	case checks.Passed:
 		if sameHead && oldAgg == checks.Passed {
 			return nil
@@ -40,6 +42,7 @@ func failedChecks(runs []checks.CheckRun) []checks.CheckRun {
 			failed = append(failed, c)
 		}
 	}
+	slices.SortStableFunc(failed, func(a, b checks.CheckRun) int { return cmp.Compare(a.CompletedAt.UnixNano(), b.CompletedAt.UnixNano()) })
 	return failed
 }
 
@@ -54,22 +57,19 @@ func reportedBefore(oldChecks, failing []checks.CheckRun) bool {
 	return false
 }
 
-func ciFailedEvent(failing []checks.CheckRun, now time.Time) Event {
-	failures := make([]map[string]interface{}, 0, len(failing))
-	for _, c := range failing {
-		failures = append(failures, map[string]interface{}{"name": c.Name, "url": c.URL})
-	}
+func ciFailedEvent(failing []checks.CheckRun, env Env) Event {
+	failures := env.failures(failing)
 	summary := fmt.Sprintf("CI failed: %s", failing[0].Name)
 	if len(failing) > 1 {
 		summary = fmt.Sprintf("CI failed: %s (+%d more)", failing[0].Name, len(failing)-1)
 	}
 	return Event{
-		Timestamp: now,
+		Timestamp: env.now(),
 		Event:     CIFailed,
 		Summary:   summary,
 		Details: map[string]interface{}{
-			"name":     failing[0].Name,
-			"url":      failing[0].URL,
+			"name":     failures[0].Name,
+			"url":      failures[0].URL,
 			"failures": failures,
 		},
 	}

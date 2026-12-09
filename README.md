@@ -154,6 +154,15 @@ The first event emitted is always `initial-state` — a snapshot of the resource
 | `new-commit` | A new commit was pushed to a watched branch |
 | `tag-created` | A new tag appeared (in `--contains` mode, only tags including the target commit; `"preexisting": true` if it already existed at watch start) |
 
+### `ci-failed` details
+
+`ci-failed` lists every failed check under `details.failures`, earliest failure first; `details.name` and `details.url` repeat the first one. For up to three failed GitHub Actions jobs, a failure also carries the failed step and an excerpt of its log: the section of the step that failed (from the last `Run` group before the first `##[error]` up to it), with timestamps and ANSI escapes stripped, reduced to at most 15 deduplicated error lines (`FAILED`, `error`, `Warning (`, `file:line:`, `unexpected`, `panicked`, `not found`). Statuses and checks from other apps carry name and URL only. Fetching an excerpt never fails the watch; a failed fetch is reported in `excerpt_error`.
+
+```json
+{"name": "lint", "url": "https://github.com/o/r/actions/runs/1/job/2", "step": "Checkdoc",
+ "excerpt": ["memex-evil.el:102: Symbols t and nil should not appear in single quotes"]}
+```
+
 ## API usage
 
 Check runs, commit statuses, reviews and comments are read over the REST API with conditional requests: each endpoint's `ETag` is sent back as `If-None-Match`, and a `304 Not Modified` reuses the cached body without counting against the rate limit. Pull request metadata (state, mergeability, merge queue) is read over GraphQL, which has no conditional requests. When GitHub sends an `X-Poll-Interval` larger than `--interval`, the larger interval is used.

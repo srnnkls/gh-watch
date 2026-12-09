@@ -15,6 +15,7 @@ import (
 	"github.com/justincampbell/gh-watch/internal/branch"
 	"github.com/justincampbell/gh-watch/internal/commit"
 	"github.com/justincampbell/gh-watch/internal/events"
+	"github.com/justincampbell/gh-watch/internal/excerpt"
 	"github.com/justincampbell/gh-watch/internal/ghapi"
 	"github.com/justincampbell/gh-watch/internal/output"
 	"github.com/justincampbell/gh-watch/internal/poller"
@@ -79,13 +80,14 @@ func main() {
 				return err
 			}
 			fetcher := pr.NewFetcher(client)
+			env := events.Env{Failures: excerpt.Fetcher{API: client, Owner: owner, Repo: repoName}.Failures}
 
 			return poller.Run(ctx, poller.Config[pr.State]{
 				Fetch: func() (*pr.State, error) {
 					return fetcher.Fetch(owner, repoName, number)
 				},
 				Diff: func(old, new *pr.State) []events.Event {
-					return events.Diff(old, new)
+					return events.DiffWith(old, new, env)
 				},
 				IsTerminal: func(e events.Event) bool {
 					return e.Event == events.PRMerged || e.Event == events.PRClosed
@@ -133,13 +135,14 @@ func main() {
 				return err
 			}
 			fetcher := commit.NewFetcher(client)
+			env := events.Env{Failures: excerpt.Fetcher{API: client, Owner: owner, Repo: repoName}.Failures}
 
 			return poller.Run(ctx, poller.Config[commit.State]{
 				Fetch: func() (*commit.State, error) {
 					return fetcher.Fetch(owner, repoName, sha)
 				},
 				Diff: func(old, new *commit.State) []events.Event {
-					return events.DiffCommit(old, new)
+					return events.DiffCommitWith(old, new, env)
 				},
 				IsTerminal: func(e events.Event) bool {
 					return e.Event == events.CIAllPassed || e.Event == events.CIFailed

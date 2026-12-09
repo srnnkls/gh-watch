@@ -12,7 +12,12 @@ import (
 // Diff compares old and new PR states and returns detected events.
 // If old is nil, this is the initial fetch and only terminal states are reported.
 func Diff(old, new *pr.State) []Event {
-	now := time.Now()
+	return DiffWith(old, new, Env{})
+}
+
+// DiffWith is Diff with an explicit environment.
+func DiffWith(old, new *pr.State, env Env) []Event {
+	now := env.now()
 	var events []Event
 
 	// Terminal states
@@ -41,7 +46,7 @@ func Diff(old, new *pr.State) []Event {
 	}
 
 	// CI changes
-	events = append(events, diffCI(old.HeadSHA, old.CheckRuns, new.HeadSHA, new.CheckRuns, now)...)
+	events = append(events, diffCI(old.HeadSHA, old.CheckRuns, new.HeadSHA, new.CheckRuns, env)...)
 
 	// Review changes
 	if len(new.Reviews) > len(old.Reviews) {
