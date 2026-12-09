@@ -24,6 +24,7 @@ func DiffWith(old, new *pr.State, env Env) []Event {
 	if new.Status == "merged" && (old == nil || old.Status != "merged") {
 		events = append(events, Event{
 			Timestamp: now,
+			ID:        fmt.Sprintf("pr-merged:%d:%s", new.Number, new.HeadSHA),
 			Event:     PRMerged,
 			Summary:   fmt.Sprintf("PR #%d has been merged", new.Number),
 			Details:   map[string]interface{}{"number": new.Number},
@@ -33,6 +34,7 @@ func DiffWith(old, new *pr.State, env Env) []Event {
 	if new.Status == "closed" && (old == nil || old.Status != "closed") {
 		events = append(events, Event{
 			Timestamp: now,
+			ID:        fmt.Sprintf("pr-closed:%d:%s", new.Number, new.HeadSHA),
 			Event:     PRClosed,
 			Summary:   fmt.Sprintf("PR #%d has been closed", new.Number),
 			Details:   map[string]interface{}{"number": new.Number},
@@ -45,45 +47,52 @@ func DiffWith(old, new *pr.State, env Env) []Event {
 		return events
 	}
 
-	// CI changes
 	events = append(events, diffCI(old.HeadSHA, old.CheckRuns, new.HeadSHA, new.CheckRuns, env)...)
 
-	// Review changes
-	if len(new.Reviews) > len(old.Reviews) {
-		for _, review := range new.Reviews[len(old.Reviews):] {
-			events = append(events, Event{
-				Timestamp: now,
-				Event:     ReviewSubmitted,
-				Summary:   fmt.Sprintf("Review from %s: %s", review.Author, strings.ToLower(review.State)),
-				Details: map[string]interface{}{
-					"author": review.Author,
-					"state":  review.State,
-					"body":   truncate(review.Body, 200),
-				},
-			})
+	seenReviews := idSet(old.Reviews, func(r pr.Review) string { return r.ID })
+	for _, review := range new.Reviews {
+		if seenReviews[review.ID] {
+			continue
 		}
+		events = append(events, Event{
+			Timestamp: now,
+			ID:        "review:" + review.ID,
+			Event:     ReviewSubmitted,
+			Summary:   fmt.Sprintf("Review from %s: %s", review.Author, strings.ToLower(review.State)),
+			Actor:     review.Author,
+			Details: map[string]interface{}{
+				"author": review.Author,
+				"state":  review.State,
+				"body":   truncate(review.Body, 200),
+				"url":    review.URL,
+			},
+		})
 	}
 
-	// Comment changes
-	if len(new.Comments) > len(old.Comments) {
-		for _, comment := range new.Comments[len(old.Comments):] {
-			events = append(events, Event{
-				Timestamp: now,
-				Event:     CommentAdded,
-				Summary:   fmt.Sprintf("Comment from %s: %s", comment.Author, truncate(comment.Body, 80)),
-				Details: map[string]interface{}{
-					"author": comment.Author,
-					"body":   truncate(comment.Body, 200),
-				},
-			})
+	seenComments := idSet(old.Comments, func(c pr.Comment) string { return c.ID })
+	for _, comment := range new.Comments {
+		if seenComments[comment.ID] {
+			continue
 		}
+		events = append(events, Event{
+			Timestamp: now,
+			ID:        "comment:" + comment.ID,
+			Event:     CommentAdded,
+			Summary:   fmt.Sprintf("Comment from %s: %s", comment.Author, truncate(comment.Body, 80)),
+			Actor:     comment.Author,
+			Details: map[string]interface{}{
+				"author": comment.Author,
+				"body":   truncate(comment.Body, 200),
+				"url":    comment.URL,
+			},
+		})
 	}
 
-	// Mergeable state change
 	if old.Mergeable != new.Mergeable && new.Mergeable != "UNKNOWN" && old.Mergeable != "UNKNOWN" {
 		summary := fmt.Sprintf("Merge conflict status: %s → %s", old.Mergeable, new.Mergeable)
 		events = append(events, Event{
 			Timestamp: now,
+			ID:        fmt.Sprintf("mergeable:%s:%s", new.HeadSHA, new.Mergeable),
 			Event:     MergeConflictChanged,
 			Summary:   summary,
 			Details: map[string]interface{}{
@@ -93,12 +102,18 @@ func DiffWith(old, new *pr.State, env Env) []Event {
 		})
 	}
 
-	// Merge queue changes. Reached only when the PR is still open — the merged/closed
-	// early returns above ensure a PR that leaves the queue by merging reports pr-merged,
-	// not merge-queue-removed.
+	// Reached only while open: a PR that leaves the queue by merging reports pr-merged instead.
 	events = append(events, diffMergeQueue(old, new, now)...)
 
 	return events
+}
+
+func idSet[T any](items []T, id func(T) string) map[string]bool {
+	set := make(map[string]bool, len(items))
+	for _, item := range items {
+		set[id(item)] = true
+	}
+	return set
 }
 
 // diffMergeQueue detects merge queue lifecycle transitions between two PR states.
@@ -107,6 +122,7 @@ func diffMergeQueue(old, new *pr.State, now time.Time) []Event {
 	case !old.InMergeQueue && new.InMergeQueue:
 		return []Event{{
 			Timestamp: now,
+			ID:        fmt.Sprintf("merge-queue-entered:%d:%d", new.Number, new.MergeQueueEnqueuedAt.Unix()),
 			Event:     MergeQueueEntered,
 			Summary:   fmt.Sprintf("Entered merge queue (position %d)", new.MergeQueuePosition),
 			Details: map[string]interface{}{
@@ -117,6 +133,7 @@ func diffMergeQueue(old, new *pr.State, now time.Time) []Event {
 	case old.InMergeQueue && !new.InMergeQueue:
 		return []Event{{
 			Timestamp: now,
+			ID:        fmt.Sprintf("merge-queue-removed:%d:%d", old.Number, old.MergeQueueEnqueuedAt.Unix()),
 			Event:     MergeQueueRemoved,
 			Summary:   fmt.Sprintf("Removed from merge queue (was %s)", old.MergeQueueState),
 			Details: map[string]interface{}{
@@ -126,6 +143,7 @@ func diffMergeQueue(old, new *pr.State, now time.Time) []Event {
 	case old.InMergeQueue && new.InMergeQueue && old.MergeQueueState != new.MergeQueueState:
 		return []Event{{
 			Timestamp: now,
+			ID:        fmt.Sprintf("merge-queue-status:%d:%d:%s", new.Number, new.MergeQueueEnqueuedAt.Unix(), new.MergeQueueState),
 			Event:     MergeQueueStatusChanged,
 			Summary:   fmt.Sprintf("Merge queue status: %s → %s", old.MergeQueueState, new.MergeQueueState),
 			Details: map[string]interface{}{
@@ -191,6 +209,7 @@ func initialStateEvent(state *pr.State, now time.Time) Event {
 
 	return Event{
 		Timestamp: now,
+		ID:        fmt.Sprintf("initial-state:pr:%d:%d", state.Number, now.UnixNano()),
 		Event:     InitialState,
 		Summary:   summary,
 		Details: map[string]interface{}{

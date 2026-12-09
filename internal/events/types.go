@@ -25,8 +25,11 @@ const (
 
 // Event represents a detected state change.
 type Event struct {
-	Timestamp time.Time              `json:"timestamp"`
-	Event     EventType              `json:"event"`
-	Summary   string                 `json:"summary"`
-	Details   map[string]interface{} `json:"details"`
+	Timestamp time.Time `json:"timestamp"`
+	// ID is the same for the same underlying fact across runs, so consumers can deduplicate.
+	ID      string                 `json:"id"`
+	Event   EventType              `json:"event"`
+	Summary string                 `json:"summary"`
+	Actor   string                 `json:"actor,omitempty"`
+	Details map[string]interface{} `json:"details"`
 }

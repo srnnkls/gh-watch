@@ -14,9 +14,10 @@ type State struct {
 	Mergeable string // "MERGEABLE", "CONFLICTING", "UNKNOWN"
 	HeadSHA   string
 
-	InMergeQueue       bool   // true while the PR has a merge queue entry
-	MergeQueueState    string // entry state: QUEUED, AWAITING_CHECKS, MERGEABLE, UNMERGEABLE, LOCKED; "" when not queued
-	MergeQueuePosition int    // position in the queue; 0 when not queued
+	InMergeQueue         bool   // true while the PR has a merge queue entry
+	MergeQueueState      string // entry state: QUEUED, AWAITING_CHECKS, MERGEABLE, UNMERGEABLE, LOCKED; "" when not queued
+	MergeQueuePosition   int    // position in the queue; 0 when not queued
+	MergeQueueEnqueuedAt time.Time
 
 	CheckRuns []checks.CheckRun
 	Reviews   []Review

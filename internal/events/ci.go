@@ -3,6 +3,7 @@ package events
 import (
 	"cmp"
 	"fmt"
+	"hash/fnv"
 	"slices"
 
 	"github.com/justincampbell/gh-watch/internal/checks"
@@ -20,13 +21,14 @@ func diffCI(oldSHA string, oldChecks []checks.CheckRun, newSHA string, newChecks
 		if sameHead && oldAgg == checks.Failed && reportedBefore(oldChecks, failing) {
 			return nil
 		}
-		return []Event{ciFailedEvent(failing, env)}
+		return []Event{ciFailedEvent(newSHA, failing, env)}
 	case checks.Passed:
 		if sameHead && oldAgg == checks.Passed {
 			return nil
 		}
 		return []Event{{
 			Timestamp: now,
+			ID:        fmt.Sprintf("ci-passed:%s:%s", newSHA, fingerprint(newChecks)),
 			Event:     CIAllPassed,
 			Summary:   "All CI checks passed",
 			Details:   map[string]interface{}{"checks": len(newChecks)},
@@ -50,14 +52,29 @@ func failedChecks(runs []checks.CheckRun) []checks.CheckRun {
 func reportedBefore(oldChecks, failing []checks.CheckRun) bool {
 	old := checks.BuildMap(oldChecks)
 	for _, c := range failing {
-		if prev, ok := old[c.Name]; ok && prev.IsFailed() {
+		if prev, ok := old[c.Name]; ok && prev.IsFailed() && prev.ID == c.ID {
 			return true
 		}
 	}
 	return false
 }
 
-func ciFailedEvent(failing []checks.CheckRun, env Env) Event {
+// fingerprint identifies a set of check runs independent of order.
+func fingerprint(runs []checks.CheckRun) string {
+	keys := make([]string, 0, len(runs))
+	for _, c := range runs {
+		keys = append(keys, fmt.Sprintf("%s:%d:%s", c.Kind, c.ID, c.Name))
+	}
+	slices.Sort(keys)
+	h := fnv.New64a()
+	for _, k := range keys {
+		h.Write([]byte(k))
+		h.Write([]byte{0})
+	}
+	return fmt.Sprintf("%016x", h.Sum64())
+}
+
+func ciFailedEvent(sha string, failing []checks.CheckRun, env Env) Event {
 	failures := env.failures(failing)
 	summary := fmt.Sprintf("CI failed: %s", failing[0].Name)
 	if len(failing) > 1 {
@@ -65,6 +82,7 @@ func ciFailedEvent(failing []checks.CheckRun, env Env) Event {
 	}
 	return Event{
 		Timestamp: env.now(),
+		ID:        fmt.Sprintf("ci-failed:%s:%s", sha, fingerprint(failing)),
 		Event:     CIFailed,
 		Summary:   summary,
 		Details: map[string]interface{}{

@@ -36,7 +36,9 @@ func DiffBranch(old, new *branch.State) []Event {
 
 		out = append(out, Event{
 			Timestamp: time.Now(),
+			ID:        fmt.Sprintf("new-commit:%s:%s", new.Name, new.SHA),
 			Event:     NewCommit,
+			Actor:     new.Author,
 			Summary:   summary,
 			Details:   details,
 		})
@@ -64,6 +66,7 @@ func branchInitialStateEvent(state *branch.State, now time.Time) Event {
 
 	return Event{
 		Timestamp: now,
+		ID:        fmt.Sprintf("initial-state:branch:%s:%d", state.Name, now.UnixNano()),
 		Event:     InitialState,
 		Summary:   summary,
 		Details:   details,

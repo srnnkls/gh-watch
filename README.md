@@ -128,11 +128,21 @@ Each event is printed as a single line of JSON to **stdout**:
 ```json
 {
   "timestamp": "2026-04-13T10:30:00Z",
+  "id": "ci-passed:3f2c…:9a41c0d27be5e310",
   "event": "ci-passed",
   "summary": "All CI checks passed",
-  "details": {}
+  "details": {"checks": 4}
 }
 ```
+
+| Field | Description |
+|-------|-------------|
+| `timestamp` | When the change was detected |
+| `id` | Stable identity of the underlying fact: the same fact gets the same `id` across runs and restarts, so consumers can deduplicate (e.g. `comment:<id>`, `review:<id>`, `ci-failed:<sha>:<checks>`, `check:<sha>:<name>:<outcome>:<run>`) |
+| `event` | Event type (see below) |
+| `summary` | One-line human-readable description |
+| `actor` | Login of the user who caused the event, when known (comments, reviews, PR timeline events); omitted otherwise |
+| `details` | Event-specific fields |
 
 ### Event Types
 

@@ -46,6 +46,7 @@ func commitInitialStateEvent(state *commit.State, now time.Time) Event {
 
 	return Event{
 		Timestamp: now,
+		ID:        fmt.Sprintf("initial-state:commit:%s:%d", state.SHA, now.UnixNano()),
 		Event:     InitialState,
 		Summary:   summary,
 		Details: map[string]interface{}{

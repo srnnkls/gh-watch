@@ -221,7 +221,7 @@ func TestDiff_ReviewSubmitted(t *testing.T) {
 		Number: 1,
 		Status: "open",
 		Reviews: []pr.Review{
-			{Author: "alice", State: "APPROVED", Body: "LGTM!"},
+			{ID: "7", Author: "alice", State: "APPROVED", Body: "LGTM!"},
 		},
 	}
 	events := Diff(old, new)
@@ -381,16 +381,16 @@ func TestDiff_MultipleNewReviews(t *testing.T) {
 		Number: 1,
 		Status: "open",
 		Reviews: []pr.Review{
-			{Author: "alice", State: "COMMENTED"},
+			{ID: "1", Author: "alice", State: "COMMENTED"},
 		},
 	}
 	new := &pr.State{
 		Number: 1,
 		Status: "open",
 		Reviews: []pr.Review{
-			{Author: "alice", State: "COMMENTED"},
-			{Author: "bob", State: "APPROVED"},
-			{Author: "carol", State: "CHANGES_REQUESTED"},
+			{ID: "1", Author: "alice", State: "COMMENTED"},
+			{ID: "2", Author: "bob", State: "APPROVED"},
+			{ID: "3", Author: "carol", State: "CHANGES_REQUESTED"},
 		},
 	}
 	events := Diff(old, new)
@@ -413,5 +413,67 @@ func TestTruncate(t *testing.T) {
 	}
 	if got := truncate("line1\nline2", 20); got != "line1 line2" {
 		t.Errorf("expected 'line1 line2', got '%s'", got)
+	}
+}
+
+func TestDiff_StableIDs(t *testing.T) {
+	old := &pr.State{
+		Number: 1, Status: "open", HeadSHA: "abc", Mergeable: "MERGEABLE",
+		CheckRuns: []checks.CheckRun{{ID: 5, Name: "test", Status: "IN_PROGRESS"}},
+		Comments:  []pr.Comment{{ID: "1", Author: "bob"}},
+	}
+	new := &pr.State{
+		Number: 1, Status: "open", HeadSHA: "abc", Mergeable: "CONFLICTING",
+		CheckRuns: []checks.CheckRun{{ID: 5, Name: "test", Status: "COMPLETED", Conclusion: "SUCCESS"}},
+		Reviews:   []pr.Review{{ID: "9", Author: "alice", State: "APPROVED"}},
+		Comments:  []pr.Comment{{ID: "1", Author: "bob"}, {ID: "2", Author: "carol"}},
+	}
+
+	first, second := Diff(old, new), Diff(old, new)
+	if len(first) != 4 {
+		t.Fatalf("expected 4 events, got %v", first)
+	}
+	want := map[EventType]string{
+		ReviewSubmitted:      "review:9",
+		CommentAdded:         "comment:2",
+		MergeConflictChanged: "mergeable:abc:CONFLICTING",
+	}
+	for i, e := range first {
+		if e.ID == "" || e.ID != second[i].ID {
+			t.Errorf("%s: expected a stable id, got %q and %q", e.Event, e.ID, second[i].ID)
+		}
+		if w, ok := want[e.Event]; ok && e.ID != w {
+			t.Errorf("%s: expected id %q, got %q", e.Event, w, e.ID)
+		}
+	}
+	if first[0].Event != CIAllPassed || !strings.HasPrefix(first[0].ID, "ci-passed:abc:") {
+		t.Errorf("expected ci-passed id keyed by head, got %q", first[0].ID)
+	}
+}
+
+func TestDiff_ActorOnAuthoredEvents(t *testing.T) {
+	old := &pr.State{Number: 1, Status: "open"}
+	new := &pr.State{Number: 1, Status: "open",
+		Reviews:  []pr.Review{{ID: "9", Author: "alice", State: "APPROVED"}},
+		Comments: []pr.Comment{{ID: "2", Author: "carol"}},
+	}
+	for _, e := range Diff(old, new) {
+		if e.Actor == "" {
+			t.Errorf("%s: expected an actor", e.Event)
+		}
+	}
+}
+
+func TestDiff_CIFailedAgainAfterRerun(t *testing.T) {
+	old := &pr.State{Number: 1, Status: "open", HeadSHA: "abc",
+		CheckRuns: []checks.CheckRun{{ID: 1, Name: "test", Status: "COMPLETED", Conclusion: "FAILURE"}}}
+	new := &pr.State{Number: 1, Status: "open", HeadSHA: "abc",
+		CheckRuns: []checks.CheckRun{{ID: 2, Name: "test", Status: "COMPLETED", Conclusion: "FAILURE"}}}
+	events := Diff(old, new)
+	if len(events) != 1 || events[0].Event != CIFailed {
+		t.Fatalf("expected ci-failed for the re-run, got %v", events)
+	}
+	if events[0].ID == Diff(&pr.State{Number: 1, Status: "open", HeadSHA: "abc"}, old)[0].ID {
+		t.Errorf("expected a re-run failure to get a new id")
 	}
 }

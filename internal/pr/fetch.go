@@ -37,8 +37,9 @@ type graphQLResponse struct {
 			HeadRefOid      string
 			IsInMergeQueue  bool
 			MergeQueueEntry *struct {
-				State    string
-				Position int
+				State      string
+				Position   int
+				EnqueuedAt time.Time
 			}
 		} `graphql:"pullRequest(number: $number)"`
 	} `graphql:"repository(owner: $owner, name: $repo)"`
@@ -56,6 +57,7 @@ const prQuery = `query PRState($owner: String!, $repo: String!, $number: Int!) {
 			mergeQueueEntry {
 				state
 				position
+				enqueuedAt
 			}
 		}
 	}
@@ -115,6 +117,7 @@ func (f *HybridFetcher) Fetch(owner, repo string, number int) (*State, error) {
 	if pr.MergeQueueEntry != nil {
 		state.MergeQueueState = pr.MergeQueueEntry.State
 		state.MergeQueuePosition = pr.MergeQueueEntry.Position
+		state.MergeQueueEnqueuedAt = pr.MergeQueueEntry.EnqueuedAt
 	}
 
 	if state.HeadSHA != "" {

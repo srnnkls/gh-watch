@@ -64,6 +64,7 @@ func tagCreatedEvent(state *tag.State, t tag.Tag, preexisting bool) Event {
 
 	return Event{
 		Timestamp: time.Now(),
+		ID:        fmt.Sprintf("tag-created:%s:%s", t.Name, t.SHA),
 		Event:     TagCreated,
 		Summary:   summary,
 		Details:   details,
@@ -94,6 +95,7 @@ func tagInitialStateEvent(state *tag.State, now time.Time) Event {
 
 	return Event{
 		Timestamp: now,
+		ID:        fmt.Sprintf("initial-state:tag:%s:%d", state.Match, now.UnixNano()),
 		Event:     InitialState,
 		Summary:   summary,
 		Details:   details,
