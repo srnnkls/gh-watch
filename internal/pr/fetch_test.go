@@ -1,6 +1,7 @@
 package pr
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -45,7 +46,11 @@ func (t rewriteTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	req = req.Clone(req.Context())
 	req.URL.Scheme = t.target.Scheme
 	req.URL.Host = t.target.Host
-	return http.DefaultTransport.RoundTrip(req)
+	resp, err := http.DefaultTransport.RoundTrip(req)
+	if err != nil {
+		return nil, fmt.Errorf("rewrite transport: %w", err)
+	}
+	return resp, nil
 }
 
 func TestFetchCombinesGraphQLAndREST(t *testing.T) {

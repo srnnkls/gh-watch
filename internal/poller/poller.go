@@ -240,7 +240,7 @@ func fetchWithRetry[S any](ctx context.Context, fetch func() (*S, error), budget
 	var retries int
 	notify := func(err error, next time.Duration) {
 		retries++
-		fmt.Fprintf(notifyOut, "transient error: %v (retrying in %s)\n", err, next.Round(time.Millisecond))
+		_, _ = fmt.Fprintf(notifyOut, "transient error: %v (retrying in %s)\n", err, next.Round(time.Millisecond))
 	}
 
 	state, err := backoff.Retry(ctx, op,
@@ -248,8 +248,11 @@ func fetchWithRetry[S any](ctx context.Context, fetch func() (*S, error), budget
 		backoff.WithMaxElapsedTime(budget),
 		backoff.WithNotify(notify),
 	)
-	if err == nil && retries > 0 {
-		fmt.Fprintf(notifyOut, "recovered after %d transient error(s)\n", retries)
+	if err != nil {
+		return nil, fmt.Errorf("fetching state: %w", err)
 	}
-	return state, err
+	if retries > 0 {
+		_, _ = fmt.Fprintf(notifyOut, "recovered after %d transient error(s)\n", retries)
+	}
+	return state, nil
 }

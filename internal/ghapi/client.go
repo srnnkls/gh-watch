@@ -60,7 +60,10 @@ func (c *Client) Get(path string, out any) error {
 	if err != nil {
 		return err
 	}
-	return json.Unmarshal(body, out)
+	if err := json.Unmarshal(body, out); err != nil {
+		return fmt.Errorf("decoding %s: %w", path, err)
+	}
+	return nil
 }
 
 // GetAll calls page with each page of a paginated list, following Link rel="next".
@@ -116,7 +119,7 @@ func (c *Client) url(path string) string {
 func (c *Client) do(url, accept string, conditional bool) ([]byte, http.Header, error) {
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("building request: %w", err)
 	}
 	if accept == "" {
 		accept = "application/vnd.github+json"
@@ -133,21 +136,21 @@ func (c *Client) do(url, accept string, conditional bool) ([]byte, http.Header, 
 
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("sending request: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	c.observe(resp.Header)
 
 	switch {
 	case resp.StatusCode == http.StatusNotModified && haveCached:
 		return cached.Body, resp.Header, nil
 	case resp.StatusCode < 200 || resp.StatusCode > 299:
-		return nil, nil, api.HandleHTTPError(resp)
+		return nil, nil, fmt.Errorf("unexpected response: %w", api.HandleHTTPError(resp))
 	}
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("reading response: %w", err)
 	}
 	if etag := resp.Header.Get("ETag"); conditional && etag != "" {
 		c.mu.Lock()

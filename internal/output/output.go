@@ -21,6 +21,6 @@ func (w *Writer) WriteEvents(evts []events.Event) {
 		if err != nil {
 			return
 		}
-		fmt.Fprintln(w.JSON, string(data))
+		_, _ = fmt.Fprintln(w.JSON, string(data))
 	}
 }

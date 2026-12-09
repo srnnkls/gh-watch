@@ -49,7 +49,7 @@ func TestLoadIgnoresMissingAndOtherResources(t *testing.T) {
 		t.Errorf("missing file: got %+v, %v", got, err)
 	}
 
-	if err := (File[snapshot]{Path: path, Resource: "a"}).Save(&snapshot{SHA: "x"}); err != nil {
+	if err = (File[snapshot]{Path: path, Resource: "a"}).Save(&snapshot{SHA: "x"}); err != nil {
 		t.Fatal(err)
 	}
 	got, err = File[snapshot]{Path: path, Resource: "b"}.Load()

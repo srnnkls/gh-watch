@@ -55,35 +55,33 @@ type restWorkflowRun struct {
 func (f Fetcher) Fetch(owner, repo, sha string) ([]CheckRun, error) {
 	var runs []CheckRun
 
-	err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/commits/%s/check-runs?per_page=100", owner, repo, sha), func(body []byte) error {
+	if err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/commits/%s/check-runs?per_page=100", owner, repo, sha), func(body []byte) error {
 		var page struct {
 			CheckRuns []restCheckRun `json:"check_runs"`
 		}
 		if err := json.Unmarshal(body, &page); err != nil {
-			return err
+			return fmt.Errorf("decoding page: %w", err)
 		}
 		for _, r := range page.CheckRuns {
 			runs = append(runs, r.toCheckRun())
 		}
 		return nil
-	})
-	if err != nil {
+	}); err != nil {
 		return nil, fmt.Errorf("listing check runs: %w", err)
 	}
 
-	err = f.API.GetAll(fmt.Sprintf("repos/%s/%s/commits/%s/status?per_page=100", owner, repo, sha), func(body []byte) error {
+	if err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/commits/%s/status?per_page=100", owner, repo, sha), func(body []byte) error {
 		var page struct {
 			Statuses []restStatus `json:"statuses"`
 		}
 		if err := json.Unmarshal(body, &page); err != nil {
-			return err
+			return fmt.Errorf("decoding page: %w", err)
 		}
 		for _, s := range page.Statuses {
 			runs = append(runs, s.toCheckRun())
 		}
 		return nil
-	})
-	if err != nil {
+	}); err != nil {
 		return nil, fmt.Errorf("listing commit statuses: %w", err)
 	}
 
@@ -91,12 +89,12 @@ func (f Fetcher) Fetch(owner, repo, sha string) ([]CheckRun, error) {
 	for _, r := range runs {
 		suites[r.SuiteID] = true
 	}
-	err = f.API.GetAll(fmt.Sprintf("repos/%s/%s/actions/runs?head_sha=%s&per_page=100", owner, repo, sha), func(body []byte) error {
+	if err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/actions/runs?head_sha=%s&per_page=100", owner, repo, sha), func(body []byte) error {
 		var page struct {
 			WorkflowRuns []restWorkflowRun `json:"workflow_runs"`
 		}
 		if err := json.Unmarshal(body, &page); err != nil {
-			return err
+			return fmt.Errorf("decoding page: %w", err)
 		}
 		for _, w := range page.WorkflowRuns {
 			if c, ok := w.toCheckRun(); ok && !suites[w.CheckSuiteID] {
@@ -104,8 +102,7 @@ func (f Fetcher) Fetch(owner, repo, sha string) ([]CheckRun, error) {
 			}
 		}
 		return nil
-	})
-	if err != nil {
+	}); err != nil {
 		return nil, fmt.Errorf("listing workflow runs: %w", err)
 	}
 

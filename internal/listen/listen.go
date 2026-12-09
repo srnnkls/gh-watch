@@ -4,6 +4,7 @@ package listen
 import (
 	"bufio"
 	"context"
+	"fmt"
 	"io"
 	"os/exec"
 	"strings"
@@ -51,15 +52,15 @@ func Wake(ctx context.Context, resource string, events []string, start Starter) 
 func GH(ctx context.Context, args []string) (io.Reader, func(), error) {
 	path, err := gh.Path()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("locating gh: %w", err)
 	}
-	cmd := exec.CommandContext(ctx, path, args...)
+	cmd := exec.CommandContext(ctx, path, args...) //nolint:gosec // runs the gh binary gh itself resolved, with arguments built by this package
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("piping gh output: %w", err)
 	}
 	if err := cmd.Start(); err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("starting gh: %w", err)
 	}
 	stop := func() {
 		_ = cmd.Process.Kill()

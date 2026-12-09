@@ -150,8 +150,8 @@ func fingerprint(runs []checks.CheckRun) string {
 	slices.Sort(keys)
 	h := fnv.New64a()
 	for _, k := range keys {
-		h.Write([]byte(k))
-		h.Write([]byte{0})
+		_, _ = h.Write([]byte(k))
+		_, _ = h.Write([]byte{0})
 	}
 	return fmt.Sprintf("%016x", h.Sum64())
 }

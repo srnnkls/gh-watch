@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -138,7 +139,7 @@ func TestRunSurvivesOutage(t *testing.T) {
 			}
 		}
 		if err := client.Do("query { repository { pullRequest { number } } }", nil, &resp); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("querying PR number: %w", err)
 		}
 		return &resp.Repository.PullRequest.Number, nil
 	}
@@ -199,7 +200,11 @@ func (t *stubTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	req = req.Clone(req.Context())
 	req.URL.Scheme = t.target.Scheme
 	req.URL.Host = t.target.Host
-	return http.DefaultTransport.RoundTrip(req)
+	resp, err := http.DefaultTransport.RoundTrip(req)
+	if err != nil {
+		return nil, fmt.Errorf("stub transport: %w", err)
+	}
+	return resp, nil
 }
 
 func TestAdaptiveStrategyHonoursLargerPollInterval(t *testing.T) {

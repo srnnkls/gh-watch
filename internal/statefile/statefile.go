@@ -34,17 +34,17 @@ type File[S any] struct {
 func (f File[S]) Load() (*S, error) {
 	data, err := os.ReadFile(f.Path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return nil, nil //nolint:nilnil // no saved snapshot: a nil snapshot starts the watch fresh
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("reading state file: %w", err)
 	}
 	var doc document[S]
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, fmt.Errorf("reading state file %s: %w", f.Path, err)
 	}
 	if doc.Version != version || doc.Resource != f.Resource || doc.Snapshot == nil {
-		return nil, nil
+		return nil, nil //nolint:nilnil // no snapshot for this resource: a nil snapshot starts the watch fresh
 	}
 	if f.API != nil {
 		f.API.SetCache(doc.ETags)
@@ -60,19 +60,22 @@ func (f File[S]) Save(s *S) error {
 	}
 	data, err := json.Marshal(doc)
 	if err != nil {
-		return err
+		return fmt.Errorf("encoding state: %w", err)
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(f.Path), filepath.Base(f.Path)+".*.tmp")
 	if err != nil {
-		return err
+		return fmt.Errorf("creating state file: %w", err)
 	}
-	defer os.Remove(tmp.Name())
+	defer func() { _ = os.Remove(tmp.Name()) }()
 	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return err
+		_ = tmp.Close()
+		return fmt.Errorf("writing state file: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
-		return err
+		return fmt.Errorf("writing state file: %w", err)
 	}
-	return os.Rename(tmp.Name(), f.Path)
+	if err := os.Rename(tmp.Name(), f.Path); err != nil {
+		return fmt.Errorf("replacing state file: %w", err)
+	}
+	return nil
 }

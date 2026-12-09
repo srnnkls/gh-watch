@@ -265,10 +265,10 @@ func (f *HybridFetcher) Fetch(owner, repo string, number int) (*State, error) {
 		state.CheckRuns = runs
 	}
 
-	err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/pulls/%d/reviews?per_page=100", owner, repo, number), func(body []byte) error {
+	if err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/pulls/%d/reviews?per_page=100", owner, repo, number), func(body []byte) error {
 		var page []restReview
 		if err := json.Unmarshal(body, &page); err != nil {
-			return err
+			return fmt.Errorf("decoding page: %w", err)
 		}
 		for _, r := range page {
 			if r.State == "PENDING" {
@@ -287,15 +287,14 @@ func (f *HybridFetcher) Fetch(owner, repo string, number int) (*State, error) {
 			state.Reviews = append(state.Reviews, review)
 		}
 		return nil
-	})
-	if err != nil {
+	}); err != nil {
 		return nil, fmt.Errorf("listing reviews: %w", err)
 	}
 
-	err = f.API.GetAll(fmt.Sprintf("repos/%s/%s/issues/%d/comments?per_page=100", owner, repo, number), func(body []byte) error {
+	if err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/issues/%d/comments?per_page=100", owner, repo, number), func(body []byte) error {
 		var page []restComment
 		if err := json.Unmarshal(body, &page); err != nil {
-			return err
+			return fmt.Errorf("decoding page: %w", err)
 		}
 		for _, c := range page {
 			state.Comments = append(state.Comments, Comment{
@@ -307,15 +306,14 @@ func (f *HybridFetcher) Fetch(owner, repo string, number int) (*State, error) {
 			})
 		}
 		return nil
-	})
-	if err != nil {
+	}); err != nil {
 		return nil, fmt.Errorf("listing comments: %w", err)
 	}
 
-	err = f.API.GetAll(fmt.Sprintf("repos/%s/%s/pulls/%d/comments?per_page=100", owner, repo, number), func(body []byte) error {
+	if err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/pulls/%d/comments?per_page=100", owner, repo, number), func(body []byte) error {
 		var page []restReviewComment
 		if err := json.Unmarshal(body, &page); err != nil {
-			return err
+			return fmt.Errorf("decoding page: %w", err)
 		}
 		for _, c := range page {
 			rc := ReviewComment{
@@ -338,8 +336,7 @@ func (f *HybridFetcher) Fetch(owner, repo string, number int) (*State, error) {
 			state.ReviewComments = append(state.ReviewComments, rc)
 		}
 		return nil
-	})
-	if err != nil {
+	}); err != nil {
 		return nil, fmt.Errorf("listing review comments: %w", err)
 	}
 
