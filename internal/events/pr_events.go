@@ -1,0 +1,151 @@
+package events
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/justincampbell/gh-watch/internal/pr"
+)
+
+var timelineEvents = map[string]EventType{
+	"LabeledEvent":           Labeled,
+	"UnlabeledEvent":         Unlabeled,
+	"ReadyForReviewEvent":    ReadyForReview,
+	"ConvertToDraftEvent":    ConvertedToDraft,
+	"AutoMergeEnabledEvent":  AutoMergeEnabled,
+	"AutoMergeDisabledEvent": AutoMergeDisabled,
+	"ReviewRequestedEvent":   ReviewRequested,
+}
+
+func diffTimeline(old, new *pr.State, now time.Time) []Event {
+	seen := idSet(old.Timeline, func(i pr.TimelineItem) string { return i.ID })
+	var events []Event
+	for _, item := range new.Timeline {
+		kind, ok := timelineEvents[item.Type]
+		if !ok || seen[item.ID] {
+			continue
+		}
+		details := map[string]interface{}{"number": new.Number, "created_at": item.CreatedAt}
+		var summary string
+		switch kind {
+		case Labeled:
+			details["label"] = item.Label
+			summary = fmt.Sprintf("Label %q added", item.Label)
+		case Unlabeled:
+			details["label"] = item.Label
+			summary = fmt.Sprintf("Label %q removed", item.Label)
+		case ReadyForReview:
+			summary = fmt.Sprintf("PR #%d is ready for review", new.Number)
+		case ConvertedToDraft:
+			summary = fmt.Sprintf("PR #%d was converted to draft", new.Number)
+		case AutoMergeEnabled:
+			summary = fmt.Sprintf("Auto-merge enabled on PR #%d", new.Number)
+		case AutoMergeDisabled:
+			details["reason"] = item.Reason
+			summary = fmt.Sprintf("Auto-merge disabled on PR #%d", new.Number)
+		case ReviewRequested:
+			details["reviewer"] = item.Reviewer
+			summary = fmt.Sprintf("Review requested from %s", item.Reviewer)
+		}
+		if item.Actor != "" {
+			details["actor"] = item.Actor
+			summary += " by " + item.Actor
+		}
+		events = append(events, Event{
+			Timestamp: now,
+			ID:        string(kind) + ":" + item.ID,
+			Event:     kind,
+			Summary:   summary,
+			Actor:     item.Actor,
+			Details:   details,
+		})
+	}
+	return events
+}
+
+func diffReviewComments(old, new *pr.State, now time.Time) []Event {
+	seen := idSet(old.ReviewComments, func(c pr.ReviewComment) string { return c.ID })
+	var events []Event
+	for _, c := range new.ReviewComments {
+		if seen[c.ID] {
+			continue
+		}
+		details := map[string]interface{}{
+			"author": c.Author,
+			"body":   truncate(c.Body, 200),
+			"url":    c.URL,
+			"path":   c.Path,
+			"line":   c.Line,
+			"inline": true,
+		}
+		if c.InReplyTo != "" {
+			details["in_reply_to"] = c.InReplyTo
+		}
+		events = append(events, Event{
+			Timestamp: now,
+			ID:        "review-comment:" + c.ID,
+			Event:     CommentAdded,
+			Summary:   fmt.Sprintf("Comment from %s on %s:%d: %s", c.Author, c.Path, c.Line, truncate(c.Body, 80)),
+			Actor:     c.Author,
+			Details:   details,
+		})
+	}
+	return events
+}
+
+func diffReviewThreads(old, new *pr.State, now time.Time) []Event {
+	wasOpen := make(map[string]bool, len(old.ReviewThreads))
+	for _, t := range old.ReviewThreads {
+		wasOpen[t.ID] = !t.IsResolved
+	}
+	var events []Event
+	for _, t := range new.ReviewThreads {
+		if !t.IsResolved || !wasOpen[t.ID] {
+			continue
+		}
+		summary := fmt.Sprintf("Review thread on %s:%d resolved", t.Path, t.Line)
+		if t.ResolvedBy != "" {
+			summary += " by " + t.ResolvedBy
+		}
+		events = append(events, Event{
+			Timestamp: now,
+			ID:        "review-thread-resolved:" + t.ID,
+			Event:     ReviewThreadResolved,
+			Summary:   summary,
+			Actor:     t.ResolvedBy,
+			Details: map[string]interface{}{
+				"path":        t.Path,
+				"line":        t.Line,
+				"url":         t.URL,
+				"resolved_by": t.ResolvedBy,
+			},
+		})
+	}
+	return events
+}
+
+func diffPush(old, new *pr.State, env Env) []Event {
+	if old.HeadSHA == new.HeadSHA || new.HeadSHA == "" {
+		return nil
+	}
+	kind := "unknown"
+	if old.HeadSHA != "" && env.Compare != nil {
+		kind = env.Compare(old.HeadSHA, new.HeadSHA)
+	}
+	summary := fmt.Sprintf("Pushed %s → %s", shortSHA(old.HeadSHA), shortSHA(new.HeadSHA))
+	if kind == "force" {
+		summary = fmt.Sprintf("Force-pushed %s → %s", shortSHA(old.HeadSHA), shortSHA(new.HeadSHA))
+	}
+	return []Event{{
+		Timestamp: env.now(),
+		ID:        fmt.Sprintf("pr-pushed:%s..%s", old.HeadSHA, new.HeadSHA),
+		Event:     PRPushed,
+		Summary:   summary,
+		Details: map[string]interface{}{
+			"number": new.Number,
+			"before": old.HeadSHA,
+			"after":  new.HeadSHA,
+			"kind":   kind,
+		},
+	}}
+}

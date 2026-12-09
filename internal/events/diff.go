@@ -47,6 +47,7 @@ func DiffWith(old, new *pr.State, env Env) []Event {
 		return events
 	}
 
+	events = append(events, diffPush(old, new, env)...)
 	events = append(events, diffChecks(
 		ciSnapshot{SHA: old.HeadSHA, Checks: old.CheckRuns, At: old.FetchedAt},
 		ciSnapshot{SHA: new.HeadSHA, Checks: new.CheckRuns, At: new.FetchedAt},
@@ -90,6 +91,10 @@ func DiffWith(old, new *pr.State, env Env) []Event {
 			},
 		})
 	}
+
+	events = append(events, diffReviewComments(old, new, now)...)
+	events = append(events, diffReviewThreads(old, new, now)...)
+	events = append(events, diffTimeline(old, new, now)...)
 
 	if old.Mergeable != new.Mergeable && new.Mergeable != "UNKNOWN" && old.Mergeable != "UNKNOWN" {
 		summary := fmt.Sprintf("Merge conflict status: %s → %s", old.Mergeable, new.Mergeable)
@@ -228,6 +233,9 @@ func initialStateEvent(state *pr.State, now time.Time) Event {
 			"pending":           s.Pending,
 			"waiting":           s.Waiting,
 			"reviews":           len(state.Reviews),
+			"head_sha":          state.HeadSHA,
+			"draft":             state.IsDraft,
+			"labels":            state.Labels,
 			"comments":          len(state.Comments),
 		},
 	}

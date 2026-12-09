@@ -10,6 +10,8 @@ import (
 type Env struct {
 	Now      time.Time
 	Failures func(failing []checks.CheckRun) []checks.Failure
+	// Compare classifies a head change as "normal" or "force".
+	Compare func(before, after string) string
 }
 
 func (e Env) now() time.Time {

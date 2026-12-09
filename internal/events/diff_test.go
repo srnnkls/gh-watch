@@ -181,7 +181,7 @@ func TestDiff_CIReportedAgainForNewHead(t *testing.T) {
 	failed := []checks.CheckRun{{Name: "lint", Status: "COMPLETED", Conclusion: "FAILURE"}}
 	old := &pr.State{Number: 1, Status: "open", HeadSHA: "aaa", CheckRuns: failed}
 	new := &pr.State{Number: 1, Status: "open", HeadSHA: "bbb", CheckRuns: failed}
-	events := aggregate(Diff(old, new))
+	events := ofType(Diff(old, new), CIFailed)
 	if len(events) != 1 || events[0].Event != CIFailed {
 		t.Fatalf("expected ci-failed for the new head, got %v", events)
 	}

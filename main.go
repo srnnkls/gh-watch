@@ -86,7 +86,12 @@ func main() {
 				return err
 			}
 			fetcher := pr.NewFetcher(client)
-			env := events.Env{Failures: excerpt.Fetcher{API: client, Owner: owner, Repo: repoName}.Failures}
+			env := events.Env{
+				Failures: excerpt.Fetcher{API: client, Owner: owner, Repo: repoName}.Failures,
+				Compare: func(before, after string) string {
+					return pr.PushKind(client, owner, repoName, before, after)
+				},
+			}
 
 			return watch(opts, client, poller.Config[pr.State]{
 				Fetch: func() (*pr.State, error) {

@@ -177,7 +177,14 @@ The first event emitted is always `initial-state` — a snapshot of the resource
 | `check` | A check run, commit status or check-less workflow run changed outcome; `details.outcome` is `running`, `waiting` (awaiting approval or environment protection, `action_required`), `passed` or `failed` |
 | `checks-settled` | No check on the head commit has been running for 30s; `details.outcome` is `failed`, `waiting` or `passed`. Fires again after a re-run or for a new head commit |
 | `review-submitted` | A review was submitted |
-| `comment-added` | A new comment was posted |
+| `comment-added` | A new comment was posted; inline review comments carry `inline: true`, `path`, `line` and `in_reply_to` |
+| `pr-pushed` | The PR's head moved; `kind` is `normal` (the new head descends from the old one) or `force` (diverged, behind, or the old head is gone), `before`/`after` hold the SHAs |
+| `review-requested` | A review was requested from a user or team (`reviewer`) |
+| `ready-for-review` | The draft PR was marked ready for review |
+| `converted-to-draft` | The PR was converted to a draft |
+| `labeled` / `unlabeled` | A label was added or removed (`label`) |
+| `auto-merge-enabled` / `auto-merge-disabled` | Auto-merge was turned on or off (`reason` when GitHub gives one) |
+| `review-thread-resolved` | A review thread was resolved (`path`, `line`, `resolved_by`) |
 | `merge-conflict-changed` | The PR's mergeable state changed |
 | `merge-queue-entered` | The PR was added to the merge queue |
 | `merge-queue-status-changed` | The PR's merge queue entry changed state (e.g. `AWAITING_CHECKS` → `UNMERGEABLE`) |

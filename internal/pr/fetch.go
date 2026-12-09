@@ -2,7 +2,9 @@ package pr
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"strconv"
 	"time"
 
@@ -35,11 +37,43 @@ type graphQLResponse struct {
 			State           string
 			Mergeable       string
 			HeadRefOid      string
+			IsDraft         bool
+			ClosedAt        *time.Time
+			MergedAt        *time.Time
 			IsInMergeQueue  bool
 			MergeQueueEntry *struct {
 				State      string
 				Position   int
 				EnqueuedAt time.Time
+			}
+			Labels struct {
+				Nodes []struct{ Name string }
+			}
+			TimelineItems struct {
+				Nodes []struct {
+					TypeName          string `json:"__typename"`
+					ID                string
+					CreatedAt         time.Time
+					Actor             *struct{ Login string }
+					Label             *struct{ Name string }
+					Reason            string
+					RequestedReviewer *struct {
+						Login string
+						Slug  string
+					}
+				}
+			}
+			ReviewThreads struct {
+				Nodes []struct {
+					ID         string
+					IsResolved bool
+					Path       string
+					Line       int
+					ResolvedBy *struct{ Login string }
+					Comments   struct {
+						Nodes []struct{ URL string }
+					}
+				}
 			}
 		} `graphql:"pullRequest(number: $number)"`
 	} `graphql:"repository(owner: $owner, name: $repo)"`
@@ -53,11 +87,47 @@ const prQuery = `query PRState($owner: String!, $repo: String!, $number: Int!) {
 			state
 			mergeable
 			headRefOid
+			isDraft
+			closedAt
+			mergedAt
 			isInMergeQueue
 			mergeQueueEntry {
 				state
 				position
 				enqueuedAt
+			}
+			labels(first: 100) {
+				nodes { name }
+			}
+			timelineItems(last: 50, itemTypes: [LABELED_EVENT, UNLABELED_EVENT, READY_FOR_REVIEW_EVENT, CONVERT_TO_DRAFT_EVENT, AUTO_MERGE_ENABLED_EVENT, AUTO_MERGE_DISABLED_EVENT, REVIEW_REQUESTED_EVENT]) {
+				nodes {
+					__typename
+					... on LabeledEvent { id createdAt actor { login } label { name } }
+					... on UnlabeledEvent { id createdAt actor { login } label { name } }
+					... on ReadyForReviewEvent { id createdAt actor { login } }
+					... on ConvertToDraftEvent { id createdAt actor { login } }
+					... on AutoMergeEnabledEvent { id createdAt actor { login } }
+					... on AutoMergeDisabledEvent { id createdAt actor { login } reason }
+					... on ReviewRequestedEvent {
+						id createdAt actor { login }
+						requestedReviewer {
+							... on User { login }
+							... on Bot { login }
+							... on Mannequin { login }
+							... on Team { slug }
+						}
+					}
+				}
+			}
+			reviewThreads(last: 100) {
+				nodes {
+					id
+					isResolved
+					path
+					line
+					resolvedBy { login }
+					comments(first: 1) { nodes { url } }
+				}
 			}
 		}
 	}
@@ -74,6 +144,18 @@ type restReview struct {
 	Body        string     `json:"body"`
 	HTMLURL     string     `json:"html_url"`
 	SubmittedAt *time.Time `json:"submitted_at"`
+}
+
+type restReviewComment struct {
+	ID          int64     `json:"id"`
+	User        *restUser `json:"user"`
+	Body        string    `json:"body"`
+	HTMLURL     string    `json:"html_url"`
+	Path        string    `json:"path"`
+	Line        *int      `json:"line"`
+	OrigLine    *int      `json:"original_line"`
+	InReplyToID int64     `json:"in_reply_to_id"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
 type restComment struct {
@@ -112,12 +194,49 @@ func (f *HybridFetcher) Fetch(owner, repo string, number int) (*State, error) {
 		Status:       stateToStatus(pr.State),
 		Mergeable:    pr.Mergeable,
 		HeadSHA:      pr.HeadRefOid,
+		IsDraft:      pr.IsDraft,
 		InMergeQueue: pr.IsInMergeQueue || pr.MergeQueueEntry != nil,
 	}
 	if pr.MergeQueueEntry != nil {
 		state.MergeQueueState = pr.MergeQueueEntry.State
 		state.MergeQueuePosition = pr.MergeQueueEntry.Position
 		state.MergeQueueEnqueuedAt = pr.MergeQueueEntry.EnqueuedAt
+	}
+
+	if pr.ClosedAt != nil {
+		state.ClosedAt = *pr.ClosedAt
+	}
+	if pr.MergedAt != nil {
+		state.MergedAt = *pr.MergedAt
+	}
+	for _, l := range pr.Labels.Nodes {
+		state.Labels = append(state.Labels, l.Name)
+	}
+	for _, n := range pr.TimelineItems.Nodes {
+		item := TimelineItem{ID: n.ID, Type: n.TypeName, CreatedAt: n.CreatedAt, Reason: n.Reason}
+		if n.Actor != nil {
+			item.Actor = n.Actor.Login
+		}
+		if n.Label != nil {
+			item.Label = n.Label.Name
+		}
+		if r := n.RequestedReviewer; r != nil {
+			item.Reviewer = r.Login
+			if r.Slug != "" {
+				item.Reviewer = r.Slug
+			}
+		}
+		state.Timeline = append(state.Timeline, item)
+	}
+	for _, n := range pr.ReviewThreads.Nodes {
+		thread := ReviewThread{ID: n.ID, IsResolved: n.IsResolved, Path: n.Path, Line: n.Line}
+		if n.ResolvedBy != nil {
+			thread.ResolvedBy = n.ResolvedBy.Login
+		}
+		if len(n.Comments.Nodes) > 0 {
+			thread.URL = n.Comments.Nodes[0].URL
+		}
+		state.ReviewThreads = append(state.ReviewThreads, thread)
 	}
 
 	if state.HeadSHA != "" {
@@ -175,6 +294,37 @@ func (f *HybridFetcher) Fetch(owner, repo string, number int) (*State, error) {
 		return nil, fmt.Errorf("listing comments: %w", err)
 	}
 
+	err = f.API.GetAll(fmt.Sprintf("repos/%s/%s/pulls/%d/comments?per_page=100", owner, repo, number), func(body []byte) error {
+		var page []restReviewComment
+		if err := json.Unmarshal(body, &page); err != nil {
+			return err
+		}
+		for _, c := range page {
+			rc := ReviewComment{
+				ID:        strconv.FormatInt(c.ID, 10),
+				Author:    login(c.User),
+				Body:      c.Body,
+				URL:       c.HTMLURL,
+				Path:      c.Path,
+				CreatedAt: c.CreatedAt,
+			}
+			switch {
+			case c.Line != nil:
+				rc.Line = *c.Line
+			case c.OrigLine != nil:
+				rc.Line = *c.OrigLine
+			}
+			if c.InReplyToID != 0 {
+				rc.InReplyTo = strconv.FormatInt(c.InReplyToID, 10)
+			}
+			state.ReviewComments = append(state.ReviewComments, rc)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("listing review comments: %w", err)
+	}
+
 	state.FetchedAt = time.Now()
 	return state, nil
 }
@@ -194,5 +344,24 @@ func stateToStatus(s string) string {
 		return "closed"
 	default:
 		return "open"
+	}
+}
+
+// PushKind classifies a head change as "normal" when after descends from before, else "force".
+func PushKind(client *ghapi.Client, owner, repo, before, after string) string {
+	var cmp struct {
+		Status string `json:"status"`
+	}
+	err := client.Get(fmt.Sprintf("repos/%s/%s/compare/%s...%s?per_page=1", owner, repo, before, after), &cmp)
+	var httpErr *api.HTTPError
+	switch {
+	case errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusNotFound:
+		return "force"
+	case err != nil:
+		return "unknown"
+	case cmp.Status == "ahead" || cmp.Status == "identical":
+		return "normal"
+	default:
+		return "force"
 	}
 }
