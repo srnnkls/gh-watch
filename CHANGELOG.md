@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/srnnkls/gh-watch/compare/v0.5.1...v0.6.0) (2026-12-10)
+
+
+### Features
+
+* watch a release until it is published, built and has its assets ([2a5e57f](https://github.com/srnnkls/gh-watch/commit/2a5e57ff683c743a569c0352f9856ab61887e70c))
+
+
+### Miscellaneous Tasks
+
+* gate on ubuntu only ([cabefc0](https://github.com/srnnkls/gh-watch/commit/cabefc00bd753b10fac944ae14f3f537b9ada7b1))
+
 ## [0.5.1](https://github.com/srnnkls/gh-watch/compare/v0.5.0...v0.5.1) (2026-12-09)
 
 
