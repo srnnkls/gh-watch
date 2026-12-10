@@ -1,4 +1,4 @@
-// Command gh-watch is a gh extension that watches pull requests, commits, branches and tags
+// Command gh-watch is a gh extension that watches pull requests, commits, branches, tags and releases
 // and prints their state changes as JSON events.
 package main
 
@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -31,6 +32,7 @@ import (
 	"github.com/justincampbell/gh-watch/internal/output"
 	"github.com/justincampbell/gh-watch/internal/poller"
 	"github.com/justincampbell/gh-watch/internal/pr"
+	"github.com/justincampbell/gh-watch/internal/release"
 	"github.com/justincampbell/gh-watch/internal/statefile"
 	"github.com/justincampbell/gh-watch/internal/tag"
 )
@@ -56,6 +58,12 @@ func main() {
 		afterClose time.Duration
 		since      string
 		eventsMode string
+		relCommit  string
+		relAfter   string
+		relExpect  []string
+		relMin     int
+		relGrace   time.Duration
+		relFlows   []string
 	)
 
 	rootCmd := &cobra.Command{
@@ -225,6 +233,58 @@ func main() {
 			})
 		},
 	}
+	releaseCmd := &cobra.Command{
+		Use:   "release [<tag>]",
+		Short: "Watch a release until its builds pass and its assets are uploaded",
+		Long: "Monitors a release, given by tag, by the commit its tag points at (--commit), or as the\n" +
+			"newest release created after a time (--latest-after), together with the runs of its release\n" +
+			"workflows on the tagged commit. Exits 0 once the release is published, its release builds\n" +
+			"passed and its assets are present, 1 once a release build failed or assets are still missing\n" +
+			"--asset-grace after everything else settled.",
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			target := release.Target{Commit: relCommit, Workflows: relFlows}
+			if len(args) == 1 {
+				target.Tag = args[0]
+			}
+			if given := len(slices.DeleteFunc([]string{target.Tag, relCommit, relAfter}, func(s string) bool { return s == "" })); given != 1 {
+				return errors.New("give exactly one of <tag>, --commit or --latest-after")
+			}
+			if relAfter != "" {
+				after, err := parseTime("--latest-after", relAfter, time.Now())
+				if err != nil {
+					return err
+				}
+				target.After = after
+			}
+			for _, glob := range relExpect {
+				if _, err := path.Match(glob, ""); err != nil {
+					return fmt.Errorf("invalid --expect %q: %w", glob, err)
+				}
+			}
+			if relMin < 0 {
+				return fmt.Errorf("invalid --min-assets %d: want 0 or more", relMin)
+			}
+
+			owner, repoName, err := resolveRepo(opts.repo)
+			if relCommit != "" {
+				owner, repoName, err = commitRepo(opts.repo, relCommit)
+			}
+			if err != nil {
+				return err
+			}
+			client, err := ghapi.New()
+			if err != nil {
+				return err
+			}
+			env := events.Env{Failures: (&excerpt.Fetcher{API: client, Owner: owner, Repo: repoName}).Failures}
+			rules := release.Rules{Expect: relExpect, MinAssets: relMin, Grace: relGrace}
+
+			cfg := releaseWatch(release.NewFetcher(client, target), env, rules, owner, repoName)
+			return watch(opts, client, fmt.Sprintf("release:%s/%s:%s:%s:%s", owner, repoName, target.Tag, relCommit, relAfter), cfg)
+		},
+	}
+
 	prCmd.Flags().StringVar(&eventsMode, "events", "auto", "Use GitHub event streams (gh event listen) to poll right after a change: auto or off")
 	prCmd.Flags().DurationVar(&afterMerge, "after-merge", time.Hour, "Keep watching this long after the merge for late events (0: exit immediately)")
 	prCmd.Flags().DurationVar(&afterClose, "after-close", 24*time.Hour, "Keep watching this long after closing, in case it is reopened (0: exit immediately)")
@@ -237,7 +297,15 @@ func main() {
 	rootCmd.AddCommand(prCmd)
 	rootCmd.AddCommand(commitCmd)
 	rootCmd.AddCommand(branchCmd)
+	releaseCmd.Flags().StringVar(&relCommit, "commit", "", "Watch the release whose tag points at this commit, waiting for it to be tagged")
+	releaseCmd.Flags().StringVar(&relAfter, "latest-after", "", "Watch the newest release created after this duration ago (e.g. 1h) or RFC3339 time")
+	releaseCmd.Flags().StringArrayVar(&relExpect, "expect", nil, "Glob an asset name must match before the release is ready (repeatable)")
+	releaseCmd.Flags().IntVar(&relMin, "min-assets", 1, "Assets the release needs before it is ready")
+	releaseCmd.Flags().DurationVar(&relGrace, "asset-grace", 2*time.Minute, "How long assets may lag behind published release and passed builds before release-incomplete")
+	releaseCmd.Flags().StringArrayVar(&relFlows, "workflow", nil, "Workflow (name or file name) whose runs build the release (repeatable; default: release workflows)")
+
 	rootCmd.AddCommand(tagCmd)
+	rootCmd.AddCommand(releaseCmd)
 
 	os.Exit(exitCode(rootCmd.Execute()))
 }
@@ -328,6 +396,37 @@ func commitWatch(fetcher commit.Fetcher, env events.Env, owner, repo, sha string
 	}
 }
 
+// releaseWatch polls a release and ends once it is ready (exit 0), a release build failed or its assets stayed incomplete (exit 1).
+func releaseWatch(fetcher *release.Fetcher, env events.Env, rules release.Rules, owner, repo string) poller.Config[release.State] {
+	return poller.Config[release.State]{
+		Fetch: func() (*release.State, error) {
+			return fetcher.Fetch(owner, repo)
+		},
+		Diff: func(old, cur *release.State) []events.Event {
+			return events.DiffRelease(old, cur, rules, env)
+		},
+		Describe: func(s *release.State) string {
+			rel := "no release"
+			if r := s.Release; r != nil {
+				rel = fmt.Sprintf("draft=%t, %d assets", r.Draft, len(r.Assets))
+			}
+			sum := checks.Summarize(s.Runs)
+			return fmt.Sprintf("%s/%s release %s (%s) @%s: %d release checks %s (%d passed, %d failed, %d pending, %d waiting); %s",
+				owner, repo, s.Tag, rel, s.SHA, sum.Total, checks.Aggregate(s.Runs), sum.Passed, sum.Failed, sum.Pending, sum.Waiting, rules.Evaluate(s))
+		},
+		Terminal: func(s *release.State) (poller.Verdict, bool) {
+			switch rules.Evaluate(s) {
+			case release.Ready:
+				return poller.Verdict{Code: poller.ExitOK}, true
+			case release.BuildFailed, release.Incomplete:
+				return poller.Verdict{Code: poller.ExitFailure}, true
+			case release.Pending:
+			}
+			return poller.Verdict{}, false
+		},
+	}
+}
+
 // prVerdict ends a PR watch the given time after it was merged (exit 0) or closed (exit 1).
 func prVerdict(s *pr.State, afterMerge, afterClose time.Duration) (poller.Verdict, bool) {
 	since := func(t time.Time, d time.Duration) time.Time {
@@ -347,6 +446,11 @@ func prVerdict(s *pr.State, afterMerge, afterClose time.Duration) (poller.Verdic
 
 // parseSince accepts a duration before now or an RFC3339 time; empty means no --since.
 func parseSince(s string, now time.Time) (time.Time, error) {
+	return parseTime("--since", s, now)
+}
+
+// parseTime parses the value of flag: a duration before now or an RFC3339 time; empty is the zero time.
+func parseTime(flag, s string, now time.Time) (time.Time, error) {
 	if s == "" {
 		return time.Time{}, nil
 	}
@@ -355,7 +459,7 @@ func parseSince(s string, now time.Time) (time.Time, error) {
 	}
 	t, err := time.Parse(time.RFC3339, s)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("invalid --since %q: want a duration like 2h or an RFC3339 time", s)
+		return time.Time{}, fmt.Errorf("invalid %s %q: want a duration like 2h or an RFC3339 time", flag, s)
 	}
 	return t, nil
 }

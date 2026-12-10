@@ -35,6 +35,13 @@ const (
 	NewCommit               EventType = "new-commit"
 	BranchDeleted           EventType = "branch-deleted"
 	TagCreated              EventType = "tag-created"
+	ReleaseCreated          EventType = "release-created"
+	ReleasePublished        EventType = "release-published"
+	AssetUploaded           EventType = "asset-uploaded"
+	AssetRemoved            EventType = "asset-removed"
+	ReleaseBuildFailed      EventType = "release-build-failed"
+	ReleaseReady            EventType = "release-ready"
+	ReleaseIncomplete       EventType = "release-incomplete"
 )
 
 // Event represents a detected state change.
@@ -51,7 +58,7 @@ type Event struct {
 // ExitCode is the exit code when e ends a watch: 1 for outcomes that did not end well, else 0.
 func ExitCode(e Event) int {
 	switch e.Event { //nolint:exhaustive // only failure events set a non-zero exit code; every other event exits 0
-	case CIFailed, PRClosed:
+	case CIFailed, PRClosed, ReleaseBuildFailed, ReleaseIncomplete:
 		return 1
 	case ChecksSettled:
 		if e.Details["outcome"] == "failed" {

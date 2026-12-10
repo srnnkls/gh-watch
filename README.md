@@ -10,7 +10,7 @@ gh extension install justincampbell/gh-watch
 
 ## Using with Claude Code
 
-This repo ships a [Claude Code plugin](https://docs.claude.com/en/docs/claude-code/plugins) with skills that let Claude watch PRs, commits, branches, and tags on your behalf.
+This repo ships a [Claude Code plugin](https://docs.claude.com/en/docs/claude-code/plugins) with skills that let Claude watch PRs, commits, branches, tags, and releases on your behalf.
 
 ### Install
 
@@ -31,6 +31,7 @@ The `gh-watch` CLI extension must also be installed (see [Installation](#install
 | `/watch-commit` | Wait for CI checks to finish on a specific SHA |
 | `/watch-branch` | Wait for new commits to land on a branch (e.g. `main` merges) |
 | `/watch-tag` | Wait for a new tag, or for a tag that includes a specific commit |
+| `/watch-release` | Wait until a release is published, its release builds passed and its assets are uploaded |
 
 Claude will invoke the right skill automatically when you ask things like *"watch PR 42 and let me know when CI passes"* or *"wait for the build on this commit"*. You can also invoke a skill explicitly by typing its slash command.
 
@@ -92,6 +93,35 @@ gh watch tag --match 'v*' --contains abc1234
 | `--match` | Glob to filter tag names (`*`, `?`, `[…]`) | all tags |
 | `--contains` | Only report tags whose commit contains this commit SHA | |
 
+#### `gh watch release [<tag>] [flags]`
+
+Watch a release until it is ready: published (not a draft), every run of its release workflows on the tagged commit completed successfully or was skipped, and its assets uploaded. Exits 0 on `release-ready`, and 1 as soon as a release build fails (`release-build-failed`, without waiting for the rest) or when the builds passed but assets are still missing `--asset-grace` after the release was published and its last build finished (`release-incomplete`). A release that already has a verdict reports it right after `initial-state`.
+
+The release is given in one of three ways:
+
+- by tag: `gh watch release v1.2.0`; the tag and its release may appear later, and a draft is followed until it is published;
+- by commit: `gh watch release --commit <sha>` watches the release whose tag points at the commit, annotated tags peeled. The tag may not exist yet: release-please creates it only after the release PR merged, so the watch waits for a release whose tag lands on the commit. A short SHA is resolved, and the repository is found as for `commit`;
+- by time: `gh watch release --latest-after 1h` (or an RFC3339 time) watches the newest release created after then.
+
+Once found, the release is followed by ID, so renaming its tag or publishing a draft does not lose it.
+
+```
+gh watch release v1.2.0
+gh watch release --commit "$(git rev-parse HEAD)" --expect 'linux-*' --expect 'darwin-*'
+gh watch release --latest-after 30m --timeout 1h
+```
+
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--commit` | Watch the release whose tag points at this commit | |
+| `--latest-after` | Watch the newest release created after this duration ago (`1h`) or RFC3339 time | |
+| `--expect` | Glob an asset name must match; repeatable, every glob needs at least one uploaded asset | |
+| `--min-assets` | Uploaded assets the release needs; `0` lets a release without assets be ready | `1` |
+| `--asset-grace` | How long assets may lag behind the published release and its passed builds before `release-incomplete` | `2m` |
+| `--workflow` | Workflow, by name or file name (`release.yml`), whose runs build the release; repeatable, replaces the default selection | release workflows |
+
+Release readiness counts only the runs of the workflows that build the release, not every check on the tagged commit. By default these are the workflow runs on the tagged commit that were triggered by a `release` event or for the tag itself (a tag push), and those of workflows whose name or file name contains `release`, such as `release.yml` or release-please's workflow, whose job uploads the assets after creating the release. The regular CI on the branch commit that became the release is a different question: it ran before the release existed, it gates merging, and its flaky or cancelled jobs (a CI run cancelled by the next push, say) say nothing about the release's artifacts, so it neither blocks nor fails a release. Statuses and checks from other apps are not counted either. Use `--workflow` when the release is built by a workflow the default does not recognise; to wait on the regular CI too, watch the commit with `gh watch commit`.
+
 ### Flags
 
 | Flag | Description | Default |
@@ -113,8 +143,8 @@ With `--state`, events that happened while the watcher was down (sleep, restart)
 
 | Code | Meaning |
 |------|---------|
-| `0` | The watched condition ended well: `ci-passed` for `commit`, `pr-merged` for `pr`, or an `--exit`/`--exit-on`/`--once` event other than those below |
-| `1` | It ended badly: `ci-failed` for `commit`, `pr-closed` (closed without merging) for `pr`, or `ci-failed`, `pr-closed` or a `failed` `checks-settled` as the `--exit`/`--exit-on`/`--once` event |
+| `0` | The watched condition ended well: `ci-passed` for `commit`, `pr-merged` for `pr`, `release-ready` for `release`, or an `--exit`/`--exit-on`/`--once` event other than those below |
+| `1` | It ended badly: `ci-failed` for `commit`, `pr-closed` (closed without merging) for `pr`, `release-build-failed` or `release-incomplete` for `release`, or one of these or a `failed` `checks-settled` as the `--exit`/`--exit-on`/`--once` event |
 | `2` | Bad arguments, or the resource cannot be read (not found, no permission, not authenticated) |
 | `3` | GitHub stayed unreachable after retrying (see [Errors](#errors)) |
 | `124` | `--timeout` elapsed (while a merged or closed PR is still being watched, its own code is used instead) |
@@ -163,6 +193,12 @@ Wait for a release tag that includes a merged commit, then exit:
 
 ```
 gh watch tag --match 'v*' --contains abc1234 --exit-on tag-created
+```
+
+Wait until the release cut from a merged release PR has its binaries:
+
+```
+gh watch release --commit "$(gh pr view 12 --json mergeCommit --jq .mergeCommit.oid)" --timeout 30m
 ```
 
 ## Output Format
@@ -217,6 +253,12 @@ The first event emitted is always `initial-state` — a snapshot of the resource
 | `pr-reopened` | The closed PR was reopened |
 | `new-commit` | A new commit was pushed to a watched branch |
 | `tag-created` | A new tag appeared (in `--contains` mode, only tags including the target commit; `"preexisting": true` if it already existed at watch start) |
+| `release-created` | The watched release appeared, draft or not (`draft`; `"preexisting": true` if it existed at watch start) |
+| `release-published` | The release was published: created published, or a draft made public (`"preexisting": true` if already published at watch start) |
+| `asset-uploaded` / `asset-removed` | A release asset finished uploading or was deleted (`name`, `size`, `url`) |
+| `release-build-failed` | A run of a release workflow on the tagged commit failed; `details.failures` carries the same failure excerpts as `ci-failed` |
+| `release-ready` | The release is published, its release builds passed and its assets satisfy `--expect` and `--min-assets` |
+| `release-incomplete` | The release builds passed but assets are missing `--asset-grace` after the release was published and its last build finished (`missing` globs, `min_assets`) |
 
 Checks cover check runs (latest per name), commit statuses (latest per context), and workflow runs that have no jobs yet: queued runs, runs awaiting approval (e.g. from bot branches or first-time contributors) and runs that failed to start. `ci-passed` and `ci-failed` remain the aggregate verdict; `check` and `checks-settled` add detail.
 

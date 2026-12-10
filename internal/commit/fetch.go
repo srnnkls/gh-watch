@@ -30,7 +30,7 @@ func NewFetcher(client *ghapi.Client) *RESTFetcher {
 
 // Fetch resolves ref to a commit SHA, once per ref, and returns that commit's checks.
 func (f *RESTFetcher) Fetch(owner, repo, ref string) (*State, error) {
-	sha, err := f.resolve(owner, repo, ref)
+	sha, err := f.Resolve(owner, repo, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +43,8 @@ func (f *RESTFetcher) Fetch(owner, repo, ref string) (*State, error) {
 	return &State{SHA: sha, CheckRuns: runs, FetchedAt: time.Now()}, nil
 }
 
-func (f *RESTFetcher) resolve(owner, repo, ref string) (string, error) {
+// Resolve returns the full SHA of ref, asking GitHub once per ref.
+func (f *RESTFetcher) Resolve(owner, repo, ref string) (string, error) {
 	key := owner + "/" + repo + "@" + ref
 	if sha, ok := f.resolved[key]; ok {
 		return sha, nil

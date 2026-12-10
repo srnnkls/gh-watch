@@ -43,6 +43,9 @@ type restStatus struct {
 type restWorkflowRun struct {
 	ID           int64     `json:"id"`
 	Name         string    `json:"name"`
+	Path         string    `json:"path"`
+	Event        string    `json:"event"`
+	HeadBranch   string    `json:"head_branch"`
 	Status       string    `json:"status"`
 	Conclusion   *string   `json:"conclusion"`
 	CheckSuiteID int64     `json:"check_suite_id"`
@@ -51,9 +54,28 @@ type restWorkflowRun struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
+// WorkflowRun is a GitHub Actions workflow run on a commit.
+type WorkflowRun struct {
+	ID           int64
+	Name         string
+	Path         string // workflow file, e.g. .github/workflows/release.yml
+	Event        string // triggering event, e.g. push or release
+	HeadBranch   string // branch or tag the run was triggered for
+	CheckSuiteID int64
+}
+
 // Fetch returns the latest check run per name, the latest status per context, and workflow runs without check runs on sha.
 func (f Fetcher) Fetch(owner, repo, sha string) ([]CheckRun, error) {
-	var runs []CheckRun
+	runs, _, err := f.FetchWithWorkflows(owner, repo, sha)
+	return runs, err
+}
+
+// FetchWithWorkflows is Fetch that also returns every workflow run on sha.
+func (f Fetcher) FetchWithWorkflows(owner, repo, sha string) ([]CheckRun, []WorkflowRun, error) {
+	var (
+		runs      []CheckRun
+		workflows []WorkflowRun
+	)
 
 	if err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/commits/%s/check-runs?per_page=100", owner, repo, sha), func(body []byte) error {
 		var page struct {
@@ -67,7 +89,7 @@ func (f Fetcher) Fetch(owner, repo, sha string) ([]CheckRun, error) {
 		}
 		return nil
 	}); err != nil {
-		return nil, fmt.Errorf("listing check runs: %w", err)
+		return nil, nil, fmt.Errorf("listing check runs: %w", err)
 	}
 
 	if err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/commits/%s/status?per_page=100", owner, repo, sha), func(body []byte) error {
@@ -82,7 +104,7 @@ func (f Fetcher) Fetch(owner, repo, sha string) ([]CheckRun, error) {
 		}
 		return nil
 	}); err != nil {
-		return nil, fmt.Errorf("listing commit statuses: %w", err)
+		return nil, nil, fmt.Errorf("listing commit statuses: %w", err)
 	}
 
 	suites := make(map[int64]bool)
@@ -96,17 +118,19 @@ func (f Fetcher) Fetch(owner, repo, sha string) ([]CheckRun, error) {
 		if err := json.Unmarshal(body, &page); err != nil {
 			return fmt.Errorf("decoding page: %w", err)
 		}
-		for _, w := range page.WorkflowRuns {
+		for i := range page.WorkflowRuns {
+			w := &page.WorkflowRuns[i]
+			workflows = append(workflows, WorkflowRun{ID: w.ID, Name: w.Name, Path: w.Path, Event: w.Event, HeadBranch: w.HeadBranch, CheckSuiteID: w.CheckSuiteID})
 			if c, ok := w.toCheckRun(); ok && !suites[w.CheckSuiteID] {
 				runs = append(runs, c)
 			}
 		}
 		return nil
 	}); err != nil {
-		return nil, fmt.Errorf("listing workflow runs: %w", err)
+		return nil, nil, fmt.Errorf("listing workflow runs: %w", err)
 	}
 
-	return runs, nil
+	return runs, workflows, nil
 }
 
 // toCheckRun covers a workflow run that has no jobs: queued, awaiting approval, or failed to start.
