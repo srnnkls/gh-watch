@@ -36,7 +36,7 @@
         "concurrency.group" = { owned = "a54c088b6b140772bcd5d81f895caaa34f82a99be678dcf350ac4fd07ff47d69" },
         "jobs.gate.runs-on" = { owned = "143aa7b7add26b5b9dac6a97b3c390d5c93105c52bf6bb961bd28bc38176114a" },
         "jobs.gate.steps" = { owned = "f2f8b2141a810821705ddcdefab80e6899aa8d3cd58ab1565745168898f979d1" },
-        "jobs.gate.strategy" = { owned = "d1f762664e38c7550a50c49a164e7693608568e9be0acc7e4652134fe00a3243" },
+        "jobs.gate.strategy" = { owned = "e458be59f2fbac89387195b0c55a2f10e06439d7b5c79610ba488d4ffc05e6b7" },
         "jobs.gate.timeout-minutes" = { owned = "624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4" },
         "jobs.loqui-gate.if" = { owned = "3e7f2749e07c18b0aa14980a447b58bf0b46118730da1f6cd1be390d64332b4f" },
         "jobs.loqui-gate.needs" = { owned = "e484ea92d0ae096a79a7fc55741d620c91de56d74b0122e4a2b0377de58906bb" },
@@ -99,6 +99,9 @@
         registry = "loqui",
         commit = "0642cc57de5c4fe34885d62a66c4a9210e2e2081",
       },
+    },
+    sources = {
+      "jobs.gate.strategy" = 'project,
     },
     containers = {
       concurrency = 'Members,
