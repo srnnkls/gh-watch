@@ -3,14 +3,11 @@
 # ///
 """Hold a repository's default branch to its workflow's gate job.
 
-`check RULESET` fails unless exactly one workflow job reports each check RULESET requires, and
-that job gates its whole workflow: the workflow runs on every pull request, and the job runs
-always, needs every other job of the workflow and reads their results. A skipped check passes a
-required check on GitHub, so a gate job that a failure could skip would let the failure merge.
-
-`apply RULESET [--dry-run]` creates the repository ruleset RULESET names, or updates the one of
-that name, through `gh api`, and sets the workflow token to read by default and allowed to create
-and approve pull requests; `--dry-run` prints the requests instead.
+`check SETTINGS` fails unless exactly one workflow job reports each GitHub Actions check the
+rulesets in SETTINGS, a gh-settings file, require, and that job gates its whole workflow: the
+workflow runs on every pull request, and the job runs always, needs every other job of the
+workflow and reads their results. A skipped check passes a required check on GitHub, so a gate
+job that a failure could skip would let the failure merge.
 """
 
 import argparse
@@ -22,21 +19,15 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-GH = shutil.which("gh") or "gh"
 YQ = shutil.which("yq") or "yq"
 WORKFLOWS = Path(".github", "workflows")
 RESULTS = re.compile(r"needs\.\*\.result|toJSON\(\s*needs\s*\)")
 UNREPORTED_FILTERS = ("paths", "paths-ignore")
-WORKFLOW_PERMISSIONS = (
-    "-f",
-    "default_workflow_permissions=read",
-    "-F",
-    "can_approve_pull_request_reviews=true",
-)
+ACTIONS_APP = 15368
 
 
 class GateError(Exception):
-    """A request the repository or GitHub cannot satisfy."""
+    """A file the check cannot read."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -138,15 +129,17 @@ def load_workflows(root: Path) -> list[Workflow]:
     return [parse_workflow(str(path.relative_to(root)), read_yaml(path)) for path in paths]
 
 
-def required_checks(ruleset: object) -> list[str]:
-    """Return the check names RULESET requires."""
+def required_checks(settings: object) -> list[str]:
+    """Return the check names the rulesets in SETTINGS require that a workflow job can report."""
     return [
         str(mapping(check).get("context", ""))
+        for ruleset in sequence(mapping(settings).get("rulesets"))
         for rule in sequence(mapping(ruleset).get("rules"))
         if mapping(rule).get("type") == "required_status_checks"
         for check in sequence(
             mapping(mapping(rule).get("parameters")).get("required_status_checks")
         )
+        if mapping(check).get("integration_id", ACTIONS_APP) == ACTIONS_APP
     ]
 
 
@@ -187,72 +180,21 @@ def check(checks: list[str], workflows: list[Workflow]) -> list[str]:
     return problems
 
 
-def gh(*args: str) -> str:
-    """Run gh with ARGS and return its output."""
-    result = subprocess.run([GH, *args], capture_output=True, text=True, check=False)
-    if result.returncode != 0:
-        msg = f"gh {' '.join(args)}: {result.stderr.strip()}"
-        raise GateError(msg)
-    return result.stdout
-
-
-def apply(path: Path, *, dry_run: bool) -> list[str]:
-    """Apply the repository ruleset PATH holds and set the workflow token; return what was done."""
-    name = str(mapping(json.loads(path.read_text())).get("name", ""))
-    repo = gh("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner").strip()
-    listing = gh(
-        "api",
-        "--paginate",
-        f"repos/{repo}/rulesets?includes_parents=false",
-        "--jq",
-        '.[] | select(.source_type == "Repository") | [.id, .name] | @tsv',
-    )
-    rows = [line.split("\t", 1) for line in listing.splitlines()]
-    ids = [row[0] for row in rows if row[-1] == name]
-    if len(ids) > 1:
-        msg = f"{repo} has {len(ids)} rulesets named {name!r}; remove all but one"
-        raise GateError(msg)
-    method, endpoint = (
-        ("PUT", f"repos/{repo}/rulesets/{ids[0]}") if ids else ("POST", f"repos/{repo}/rulesets")
-    )
-    permissions = f"repos/{repo}/actions/permissions/workflow"
-    if dry_run:
-        return [
-            f"{method} {endpoint} < {path}",
-            f"PUT {permissions} {' '.join(WORKFLOW_PERMISSIONS)}",
-        ]
-    gh("api", "--method", method, endpoint, "--input", str(path), "--jq", ".id")
-    gh("api", "--method", "PUT", permissions, *WORKFLOW_PERMISSIONS)
-    return [
-        f"{'updated' if ids else 'created'} ruleset {name!r} on {repo}",
-        f"set the workflow token on {repo} to read, allowed to create and approve pull requests",
-    ]
-
-
 def main(argv: list[str]) -> int:
     """Run the subcommand ARGV names."""
     parser = argparse.ArgumentParser(prog="github.py", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     checking = commands.add_parser("check", help="fail unless a gate job reports each check")
-    checking.add_argument("ruleset", type=Path)
-    applying = commands.add_parser(
-        "apply", help="create or update the repository ruleset, and set the workflow token"
-    )
-    applying.add_argument("ruleset", type=Path)
-    applying.add_argument("--dry-run", action="store_true", help="print the requests")
+    checking.add_argument("settings", type=Path)
     args = parser.parse_args(argv)
     try:
-        if args.command == "check":
-            checks = required_checks(json.loads(args.ruleset.read_text()))
-            problems = check(checks, load_workflows(Path.cwd()))
-            for problem in problems:
-                sys.stderr.write(f"gate-job: {problem}\n")
-            return 1 if problems else 0
-        sys.stdout.writelines(f"{line}\n" for line in apply(args.ruleset, dry_run=args.dry_run))
+        problems = check(required_checks(read_yaml(args.settings)), load_workflows(Path.cwd()))
     except GateError as error:
         sys.stderr.write(f"{args.command}: {error}\n")
         return 1
-    return 0
+    for problem in problems:
+        sys.stderr.write(f"gate-job: {problem}\n")
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":
