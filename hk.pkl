@@ -1,5 +1,191 @@
+// Written by gens: the gate of the loqui common package, with the steps of every `hk.layers`
+// entry in `gens.ncl`.
 amends "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Config.pkl"
-import ".loqui/hk/gate.pkl"
-import ".loqui/hk/languages.pkl"
 
-hooks = gate.standard(languages.fast, languages.heavy, languages.fixers)
+import "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Config.pkl"
+import "pkl:json"
+
+// Steps every project runs: managed files as gens wrote them, one toolchain locally and in CI,
+// and sound workflows.
+local pins: Mapping<String, Config.Step> = new {
+  ["gens"] {
+    check = "gens sync --check"
+    fix = "gens sync"
+  }
+  ["tool-pins"] {
+    glob = List("mise.toml", "mise.*.toml", ".mise.toml", ".config/mise/**", ".tool-versions")
+    check = "uv run --quiet --script .loqui/check-pins.py"
+  }
+  ["workflows"] {
+    glob = List(
+      ".github/workflows/**",
+      ".github/dependabot.yml",
+      ".github/dependabot.yaml",
+      ".github/jactionlint.yaml",
+      "**/action.yml",
+      "**/action.yaml"
+    )
+    // cargo-dist generates release.yml and rejects edits to it.
+    exclude = List(".github/workflows/release.yml")
+    check = "jactionlint {{files}}"
+    fix = "jactionlint --fix {{files}}"
+  }
+}
+
+// A push that updates the default branch `refs/remotes/<remote>/HEAD` names, or any push
+// without forge, whose ruleset requires CI before a merge.
+local remote = "split(hook_args, ' ')[0]"
+local remoteHead = #"\#(remote) + '/HEAD'"#
+local ruled = "exec_ok('test -f .loqui/forge/github.py')"
+local pushesUnguarded =
+  #"!\#(ruled) || exec_ok('git rev-parse -q --verify ' + \#(remoteHead)) && hook_stdin contains (' refs/heads/' + trim(exec('git rev-parse --abbrev-ref ' + \#(remoteHead)))[len(\#(remote)) + 1:] + ' ')"#
+
+local parser = new json.Parser { converters { [Listing] = (it) -> it.toList() } }
+local layers = parser.parse(data).toMap()
+
+local function stepsOf(of: Dynamic): Mapping<String, Config.Step> = new {
+  for (step, value in of.toMap()) {
+    [step] { ...value }
+  }
+}
+
+local function group(name: String): Mapping<String, Config.Step> = stepsOf(layers[name])
+
+local own: Mapping<String, Config.Hook> = new {
+  for (name, hook in layers["hooks"].toMap()) {
+    [name] {
+      ...hook.toMap().remove("steps").toDynamic()
+      when (hook.toMap().containsKey("steps")) {
+        steps = stepsOf(hook.steps)
+      }
+    }
+  }
+}
+
+local quick = new Mapping<String, Config.Step> { ...pins; ...group("fast") }
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stage = true
+    fail_on_fix = true
+    // Checks read the working tree; stashing untracked files has corrupted worktrees.
+    stash = "none"
+    steps = quick
+  }
+  ["pre-push"] {
+    steps {
+      ["gate"] {
+        step_condition = pushesUnguarded
+        check = "hk check --all"
+      }
+    }
+  }
+  ["check"] {
+    steps = new Mapping<String, Config.Step> { ...quick; ...group("heavy") }
+  }
+  ["fix"] {
+    fix = true
+    steps = new Mapping<String, Config.Step> { ["gens"] = pins["gens"]; ...group("fixers") }
+  }
+  ...own
+}
+
+local data = ###"""
+{
+  "fast": {
+    "github-gate-job": {
+      "check": "uv run --quiet --script .loqui/forge/github.py check .github/settings.yml",
+      "glob": [
+        ".github/workflows/**",
+        ".github/settings.yml"
+      ]
+    },
+    "go-fmt": {
+      "check": "golangci-lint fmt --diff",
+      "fix": "golangci-lint fmt",
+      "glob": [
+        "**/*.go",
+        "**/go.mod",
+        "**/go.sum",
+        ".golangci.yml"
+      ]
+    },
+    "go-lint": {
+      "check": "golangci-lint run",
+      "glob": [
+        "**/*.go",
+        "**/go.mod",
+        "**/go.sum",
+        ".golangci.yml"
+      ]
+    },
+    "go-mod-tidy": {
+      "check": "go mod tidy -diff",
+      "fix": "go mod tidy",
+      "glob": [
+        "**/*.go",
+        "**/go.mod",
+        "**/go.sum",
+        ".golangci.yml"
+      ]
+    },
+    "go-release": {
+      "check": "goreleaser check",
+      "glob": [
+        ".goreleaser.yaml"
+      ]
+    }
+  },
+  "fixers": {
+    "go-fix": {
+      "fix": "go fix ./...",
+      "glob": [
+        "**/*.go",
+        "**/go.mod",
+        "**/go.sum",
+        ".golangci.yml"
+      ]
+    },
+    "go-fmt": {
+      "fix": "golangci-lint fmt",
+      "glob": [
+        "**/*.go",
+        "**/go.mod",
+        "**/go.sum",
+        ".golangci.yml"
+      ]
+    },
+    "go-mod-tidy": {
+      "fix": "go mod tidy",
+      "glob": [
+        "**/*.go",
+        "**/go.mod",
+        "**/go.sum",
+        ".golangci.yml"
+      ]
+    }
+  },
+  "heavy": {
+    "go-build": {
+      "check": "go build ./...",
+      "glob": [
+        "**/*.go",
+        "**/go.mod",
+        "**/go.sum",
+        ".golangci.yml"
+      ]
+    },
+    "go-test": {
+      "check": "mise run test:go",
+      "glob": [
+        "**/*.go",
+        "**/go.mod",
+        "**/go.sum",
+        ".golangci.yml"
+      ]
+    }
+  },
+  "hooks": {}
+}
+"""###
