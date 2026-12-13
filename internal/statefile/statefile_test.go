@@ -67,3 +67,14 @@ func TestLoadRejectsCorruptFile(t *testing.T) {
 		t.Error("expected an error for a corrupt file")
 	}
 }
+
+func TestSaveCreatesMissingDirectories(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "gh-watch", "pr", "state.json")
+	f := File[snapshot]{Path: path, Resource: "pr:o/r#1"}
+	if err := f.Save(&snapshot{SHA: "abc"}); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if got, err := f.Load(); err != nil || got == nil || got.SHA != "abc" {
+		t.Fatalf("Load = %+v, %v", got, err)
+	}
+}
