@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.2](https://github.com/srnnkls/gh-watch/compare/v0.7.1...v0.7.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **statefile:** create the state file's directory before saving ([8155c4b](https://github.com/srnnkls/gh-watch/commit/8155c4b60b7b8cc7e9936bb412ebaf22d93c53d5))
+
 ## [0.7.1](https://github.com/srnnkls/gh-watch/compare/v0.7.0...v0.7.1) (2026-12-13)
 
 
