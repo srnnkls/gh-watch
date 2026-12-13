@@ -62,6 +62,9 @@ func (f File[S]) Save(s *S) error {
 	if err != nil {
 		return fmt.Errorf("encoding state: %w", err)
 	}
+	if err = os.MkdirAll(filepath.Dir(f.Path), 0o750); err != nil {
+		return fmt.Errorf("creating state directory: %w", err)
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(f.Path), filepath.Base(f.Path)+".*.tmp")
 	if err != nil {
 		return fmt.Errorf("creating state file: %w", err)
