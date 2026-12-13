@@ -138,11 +138,11 @@ Reads a Claude Code or Codex `PostToolUse` event on stdin and, when the agent ru
 
 | Command | Watch |
 |---------|-------|
-| `git push` (also with `git -C <dir>` or after `cd <dir>`) | CI of the pushed commit, unless the branch's PR is already watched; a tag push watches its release instead |
+| `git push` | CI of the pushed commit, unless the branch's PR is already watched; a tag push watches its release instead |
 | `gh pr create`, `gh pr ready [<pr>]` | The open PR: CI verdicts, reviews, review requests, comments, merge, close, reopen, draft, auto-merge and merge-queue changes, and force pushes |
 | `gh pr merge`, `gh-merge` | CI of the merge commit, merged within the last 10 minutes; for a `release-plz-*` or `release-please--*` branch, also the release it creates |
 
-Pushes and merges are watched only in repositories with GitHub Actions workflows. Each watch runs as `gh watch … --format element --send <agent>` in a background hc terminal under the agent's, labelled so a second identical command does not start a second watch; CI and release watches use `--verdict` and give up after 2h and 3h. PR watches keep their state under `$XDG_STATE_HOME/gh-watch/pr/`. The hook answers with `additionalContext` telling the agent the result will arrive and not to poll. It always exits 0: a failure is logged to stderr and never blocks the agent.
+Each command is looked up where it runs: after a preceding `cd <dir>`, in `git -C <dir>`, or in the repository of `-R`/`--repo`. Pushes and merges are watched only in repositories with GitHub Actions workflows. Each watch runs as `gh watch … --format element --send <agent>` in a background hc terminal under the agent's, labelled so a second identical command does not start a second watch; CI and release watches use `--verdict` and give up after 2h and 3h. PR watches keep their state under `$XDG_STATE_HOME/gh-watch/pr/`. The hook answers with `additionalContext` telling the agent the result will arrive and not to poll. It always exits 0: a failure is logged to stderr and never blocks the agent.
 
 ### Flags
 
