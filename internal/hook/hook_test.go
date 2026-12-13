@@ -294,3 +294,59 @@ func TestOutsideHCNothingHappens(t *testing.T) {
 		t.Errorf("answered %q after running %d commands", out.String(), len(shell.dirs))
 	}
 }
+
+func TestPRCreateRunsWhereTheCommandChangedDirectory(t *testing.T) {
+	repo := t.TempDir()
+	shell := &fakeShell{answers: map[string]string{
+		"gh pr view --json url,state":                                            `{"url":"https://github.com/acme/rocket/pull/12","state":"OPEN"}`,
+		"hc ls --json --label watch=pr --label pr=acme/rocket/12 --label for=t7": `{"terminals":[]}`,
+	}}
+
+	handle(t, shell, "/", "cd "+repo+` && gh pr create --draft --title "x" 2>&1 | grep https`)
+
+	if len(shell.started) != 1 {
+		t.Fatalf("started %d watches, want 1", len(shell.started))
+	}
+	if shell.dirs[0] != repo {
+		t.Errorf("gh pr view ran in %q, want %q", shell.dirs[0], repo)
+	}
+}
+
+func TestPRCreateInAnotherRepoViewsTheBranchThere(t *testing.T) {
+	shell := &fakeShell{answers: map[string]string{
+		"git branch --show-current":                                              "feat/x",
+		"gh pr view feat/x -R acme/rocket --json url,state":                      `{"url":"https://github.com/acme/rocket/pull/12","state":"OPEN"}`,
+		"hc ls --json --label watch=pr --label pr=acme/rocket/12 --label for=t7": `{"terminals":[]}`,
+	}}
+
+	note := handle(t, shell, "/repo", `gh pr create -R acme/rocket --title "x"`)
+
+	if len(shell.started) != 1 || !strings.Contains(note, "PR acme/rocket/12") {
+		t.Errorf("started %q, note %q", shell.started, note)
+	}
+}
+
+func TestMergeRunsWhereTheCommandChangedDirectory(t *testing.T) {
+	top := repoWithWorkflows(t)
+	view, err := json.Marshal(map[string]any{
+		"state": "MERGED", "url": "https://github.com/acme/rocket/pull/30", "headRefName": "feat/x",
+		"mergedAt": now.Add(-time.Minute), "mergeCommit": map[string]string{"oid": sha},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shell := &fakeShell{answers: map[string]string{
+		"gh pr view 30 --json state,url,headRefName,mergeCommit,mergedAt":      string(view),
+		"git rev-parse --show-toplevel":                                        top,
+		"hc ls --json --label watch=ci --label sha=" + sha + " --label for=t7": `{"terminals":[]}`,
+	}}
+
+	note := handle(t, shell, "/", "cd "+top+" && gh pr merge 30 --squash")
+
+	if len(shell.started) != 1 || shell.dirs[0] != top {
+		t.Errorf("started %q from %q", shell.started, shell.dirs[0])
+	}
+	if !strings.Contains(note, "merge commit 0123456") {
+		t.Errorf("note = %q", note)
+	}
+}

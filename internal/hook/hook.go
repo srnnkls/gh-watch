@@ -33,8 +33,11 @@ const mergedWithin = 10 * time.Minute
 
 var (
 	mergeCmd    = regexp.MustCompile(`(?m)(^|[;&|(]\s*)(gh-merge|gh\s+pr\s+merge)\b`)
+	mergeAt     = regexp.MustCompile(`gh-merge|gh[ \t]+pr[ \t]+merge`)
 	mergeArgs   = regexp.MustCompile(`(?:gh-merge|gh[ \t]+pr[ \t]+merge)([^;&|>\n]*)`)
 	prCmd       = regexp.MustCompile(`(?m)(^|[;&|(]\s*)gh\s+pr\s+(create|ready)\b`)
+	prAt        = regexp.MustCompile(`gh[ \t]+pr[ \t]+(?:create|ready)`)
+	prArgs      = regexp.MustCompile(`gh[ \t]+pr[ \t]+(?:create|ready)([^;&|>\n]*)`)
 	readyArg    = regexp.MustCompile(`gh[ \t]+pr[ \t]+ready[ \t]+([^-\s]\S*)`)
 	pushCmd     = regexp.MustCompile(`(?m)(^|[;&|(]\s*)git(\s+-C\s+\S+)?\s+push\b`)
 	pushDelete  = regexp.MustCompile(`push\b.*(\s--delete\b|\s-d\b|\s:\S)`)
@@ -66,16 +69,17 @@ func (h *Hook) Handle(in io.Reader, out io.Writer) error {
 
 	switch {
 	case mergeCmd.MatchString(command):
-		h.watchMerge(last(mergeArgs, command))
-	case prCmd.MatchString(command):
-		h.watchPR(last(readyArg, command))
-	case pushCmd.MatchString(command) && !pushDelete.MatchString(command):
-		dir, ok := pushDirectory(h.dir, command)
-		if !ok {
-			return nil
+		if h.enter(command, mergeAt, "") {
+			h.watchMerge(last(mergeArgs, command))
 		}
-		h.dir = dir
-		h.watchPush(last(pushArgs, command))
+	case prCmd.MatchString(command):
+		if h.enter(command, prAt, "") {
+			h.watchPR(last(readyArg, command), repoFlag(strings.Fields(last(prArgs, command))))
+		}
+	case pushCmd.MatchString(command) && !pushDelete.MatchString(command):
+		if h.enter(command, pushAt, last(pushDir, command)) {
+			h.watchPush(last(pushArgs, command))
+		}
 	}
 
 	if len(h.releases) > 0 {
@@ -95,15 +99,23 @@ func (h *Hook) Handle(in io.Reader, out io.Writer) error {
 	return nil
 }
 
-// pushDirectory is the directory a push in command, run in base, runs in: its git -C, else the last
-// cd before it, else base; false when it is no directory or cannot be known without a shell.
-func pushDirectory(base, command string) (string, bool) {
-	dir := last(pushDir, command)
+// enter moves the hook to the directory the part of command that at finds runs in: dir when given
+// (git -C), else the last cd before it; false when that is no directory or only a shell could know it.
+func (h *Hook) enter(command string, at *regexp.Regexp, dir string) bool {
 	if dir == "" {
-		if at := pushAt.FindStringIndex(command); at != nil {
-			dir = last(cdDir, command[:at[0]])
+		if loc := at.FindStringIndex(command); loc != nil {
+			dir = last(cdDir, command[:loc[0]])
 		}
 	}
+	resolved, ok := resolveDir(h.dir, dir)
+	if ok {
+		h.dir = resolved
+	}
+	return ok
+}
+
+// resolveDir resolves dir, as a shell would against base; base itself when dir is empty.
+func resolveDir(base, dir string) (string, bool) {
 	if dir == "" {
 		return base, true
 	}
@@ -121,18 +133,27 @@ func pushDirectory(base, command string) (string, bool) {
 	return dir, err == nil && info.IsDir()
 }
 
+// repoFlag is the value of the -R or --repo flag among words, or empty.
+func repoFlag(words []string) string {
+	for i, w := range words {
+		switch {
+		case (w == "-R" || w == "--repo") && i+1 < len(words):
+			return words[i+1]
+		case strings.HasPrefix(w, "--repo="):
+			return strings.TrimPrefix(w, "--repo=")
+		}
+	}
+	return ""
+}
+
 func (h *Hook) watchMerge(args string) {
-	var pr, repo string
+	var pr string
 	words := strings.Fields(args)
+	repo := repoFlag(words)
 	for i := 0; i < len(words); i++ {
 		switch w := words[i]; {
 		case w == "-R" || w == "--repo":
-			if i+1 < len(words) {
-				i++
-				repo = words[i]
-			}
-		case strings.HasPrefix(w, "--repo="):
-			repo = strings.TrimPrefix(w, "--repo=")
+			i++
 		case strings.HasPrefix(w, "-"):
 		case pr == "":
 			pr = w
@@ -174,10 +195,17 @@ func (h *Hook) watchMerge(args string) {
 	h.note(fmt.Sprintf("CI for the merge commit %s is being watched; its result arrives as an hc note. Do not poll it.", short(sha)))
 }
 
-func (h *Hook) watchPR(arg string) {
+// watchPR watches the PR given by arg, or else the current branch's, in repo when given.
+func (h *Hook) watchPR(arg, repo string) {
+	if arg == "" && repo != "" {
+		arg, _ = h.Run(h.dir, "git", "branch", "--show-current")
+	}
 	view := []string{"pr", "view"}
 	if arg != "" {
 		view = append(view, arg)
+	}
+	if repo != "" {
+		view = append(view, "-R", repo)
 	}
 	url := h.openPR(view...)
 	if url == "" {
