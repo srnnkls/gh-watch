@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/srnnkls/gh-watch/compare/v0.7.0...v0.7.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **hook:** follow cd and -R for PR and merge commands too ([52b173e](https://github.com/srnnkls/gh-watch/commit/52b173e7ffdcfcec6a4d65b64ce12c1fd3b05224))
+
 ## [0.7.0](https://github.com/srnnkls/gh-watch/compare/v0.6.0...v0.7.0) (2026-12-13)
 
 
