@@ -7,15 +7,13 @@ let loqui = import loqui in
   },
 }
 & loqui.common
+& { license.terms = 'Mit { holder = "Justin Campbell", year = "2026" } }
 & loqui.ci
-& loqui.go
-& loqui.git
 & {
-  license = {
-    terms = 'Mit { holder = "Justin Campbell", year = "2026" },
-  },
-  release-please.release = 'GhExtension { version = "0.5.0" },
   # Hosted macOS runners never picked up this repository's gate job; the
   # binaries are cross-compiled, so the ubuntu gate covers every platform.
   github-actions.workflow.jobs.gate = { strategy.matrix.os = ["ubuntu-latest"] },
 }
+& loqui.go
+& { release-please.release = 'GhExtension { version = "0.5.0" } }
+& loqui.git
