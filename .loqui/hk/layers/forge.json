@@ -1,8 +1,0 @@
-{
-  "fast": {
-    "github-gate-job": {
-      "check": "mise run loqui:gate-job",
-      "glob": [".github/workflows/**", ".github/rulesets/**"]
-    }
-  }
-}
