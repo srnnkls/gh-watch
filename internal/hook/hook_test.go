@@ -18,6 +18,8 @@ const (
 	origin = "git@github.com:acme/rocket.git"
 )
 
+const releaseList = "gh release list -R acme/rocket -L 1 --json tagName"
+
 var now = time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
 
 // fakeShell answers commands from a table and records the hc terminals started.
@@ -177,6 +179,7 @@ func TestTagPushWatchesTheRelease(t *testing.T) {
 	shell := &fakeShell{answers: map[string]string{
 		"git show-ref -q --verify refs/tags/v1.2.0": "",
 		"git remote get-url origin":                 origin,
+		releaseList:                                 `[{"tagName":"v1.1.0"}]`,
 		"hc ls --json --label watch=release --label release=acme/rocket:v1.2.0 --label for=t7": `{"terminals":[]}`,
 	}}
 
@@ -246,8 +249,9 @@ func TestMergeOfAReleasePRWatchesCIAndTheRelease(t *testing.T) {
 	}
 	shell := &fakeShell{answers: map[string]string{
 		"gh pr view 30 -R acme/rocket --json state,url,headRefName,mergeCommit,mergedAt": string(view),
-		"git rev-parse --show-toplevel":                                                                      top,
-		"hc ls --json --label watch=ci --label sha=" + sha + " --label for=t7":                               `{"terminals":[]}`,
+		"git rev-parse --show-toplevel":                                        top,
+		"hc ls --json --label watch=ci --label sha=" + sha + " --label for=t7": `{"terminals":[]}`,
+		releaseList: `[{"tagName":"v1.1.0"}]`,
 		"hc ls --json --label watch=release --label release=acme/rocket:--commit " + sha + " --label for=t7": `{"terminals":[]}`,
 	}}
 
@@ -261,6 +265,53 @@ func TestMergeOfAReleasePRWatchesCIAndTheRelease(t *testing.T) {
 	}
 	if !strings.Contains(note, "Release --commit "+sha+" in acme/rocket is being watched") {
 		t.Errorf("note = %q", note)
+	}
+}
+
+func TestMergeOfAReleasePRWithoutGitHubReleasesWatchesTheTag(t *testing.T) {
+	top := repoWithWorkflows(t)
+	view, err := json.Marshal(map[string]any{
+		"state": "MERGED", "url": "https://github.com/acme/rocket/pull/30", "headRefName": "release-plz-2026-12-11T11-59-00Z",
+		"mergedAt": now.Add(-time.Minute), "mergeCommit": map[string]string{"oid": sha},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shell := &fakeShell{answers: map[string]string{
+		"gh pr view 30 -R acme/rocket --json state,url,headRefName,mergeCommit,mergedAt": string(view),
+		"git rev-parse --show-toplevel":                                        top,
+		"hc ls --json --label watch=ci --label sha=" + sha + " --label for=t7": `{"terminals":[]}`,
+		releaseList: "[]",
+		"hc ls --json --label watch=tag --label tag=acme/rocket:" + sha + " --label for=t7": `{"terminals":[]}`,
+	}}
+
+	note := handle(t, shell, top, "gh pr merge 30 --rebase -R acme/rocket")
+
+	if len(shell.started) != 2 {
+		t.Fatalf("started %d watches, want CI and tag", len(shell.started))
+	}
+	want := []string{"gh", "watch", "tag", "--contains", sha, "-R", "acme/rocket", "--exit-on", "tag-created", "--timeout", "3h", "--verdict", "--format", "element", "--send", agent}
+	if got := watchArgs(shell.started[1]); !slices.Equal(got, want) {
+		t.Errorf("tag watch = %q\nwant          %q", got, want)
+	}
+	if strings.Contains(note, "binaries") || !strings.Contains(note, "release tag containing 0123456 in acme/rocket is being watched") {
+		t.Errorf("note = %q", note)
+	}
+}
+
+func TestTagPushWithoutGitHubReleasesWatchesNothing(t *testing.T) {
+	top := repoWithWorkflows(t)
+	shell := &fakeShell{answers: map[string]string{
+		"git show-ref -q --verify refs/tags/v1.2.0": "",
+		"git remote get-url origin":                 origin,
+		releaseList:                                 "[]",
+	}}
+
+	if note := handle(t, shell, top, "git push origin v1.2.0"); note != "" {
+		t.Errorf("note = %q", note)
+	}
+	if len(shell.started) != 0 {
+		t.Errorf("started %q", shell.started)
 	}
 }
 

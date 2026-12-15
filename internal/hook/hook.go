@@ -189,7 +189,11 @@ func (h *Hook) watchMerge(args string) {
 	sha := merged.MergeCommit.OID
 	h.launchCI(sha, repo)
 	if releaseHead.MatchString(merged.HeadRefName) {
-		h.watchRelease(repo, "--commit", sha)
+		if h.publishesReleases(repo) {
+			h.watchRelease(repo, "--commit", sha)
+		} else {
+			h.watchTag(repo, sha)
+		}
 		return
 	}
 	h.note(fmt.Sprintf("CI for the merge commit %s is being watched; its result arrives as an hc note. Do not poll it.", short(sha)))
@@ -250,8 +254,13 @@ func (h *Hook) watchPush(args string) {
 		remote = "origin"
 	}
 	defer func() {
-		for _, tag := range tags {
-			h.watchRelease(h.repoOf(remote), tag)
+		if len(tags) == 0 {
+			return
+		}
+		if repo := h.repoOf(remote); repo != "" && h.publishesReleases(repo) {
+			for _, tag := range tags {
+				h.watchRelease(repo, tag)
+			}
 		}
 	}()
 
@@ -340,6 +349,22 @@ func (h *Hook) watchRelease(repo string, target ...string) {
 		return
 	}
 	h.launch([]string{"watch=release", label}, append(append([]string{"release"}, target...), "-R", repo, "--timeout", "3h", "--verdict")...)
+}
+
+// watchTag watches repo for the first tag whose commit contains sha.
+func (h *Hook) watchTag(repo, sha string) {
+	h.note(fmt.Sprintf("The release tag containing %s in %s is being watched; it arrives as an hc note. Do not poll it.", short(sha), repo))
+	label := "tag=" + repo + ":" + sha
+	if h.running("watch=tag", label) {
+		return
+	}
+	h.launch([]string{"watch=tag", label}, "tag", "--contains", sha, "-R", repo, "--exit-on", "tag-created", "--timeout", "3h", "--verdict")
+}
+
+// publishesReleases reports whether repo has a GitHub release, assuming it does when that is unknown.
+func (h *Hook) publishesReleases(repo string) bool {
+	out, err := h.Run(h.dir, "gh", "release", "list", "-R", repo, "-L", "1", "--json", "tagName")
+	return err != nil || out != "[]"
 }
 
 // launch starts gh watch with args in a background hc terminal under the agent's, labelled with labels.
