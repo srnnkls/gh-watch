@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.3](https://github.com/srnnkls/gh-watch/compare/v0.7.2...v0.7.3) (2026-12-15)
+
+
+### Bug Fixes
+
+* **hook:** watch the release tag of a repository without GitHub releases ([#13](https://github.com/srnnkls/gh-watch/issues/13)) ([3a21793](https://github.com/srnnkls/gh-watch/commit/3a21793c464b5d8fdad29feb17b8fe19a6823a1c))
+
+
+### Miscellaneous Tasks
+
+* migrate to loqui 987a047 ([#11](https://github.com/srnnkls/gh-watch/issues/11)) ([9cf73ca](https://github.com/srnnkls/gh-watch/commit/9cf73ca16f06f0d3b089db2b495d6fed5c1359ab))
+
 ## [0.7.2](https://github.com/srnnkls/gh-watch/compare/v0.7.1...v0.7.2) (2026-12-13)
 
 
