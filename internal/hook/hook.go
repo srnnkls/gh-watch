@@ -3,6 +3,7 @@
 package hook
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -31,15 +32,22 @@ type Hook struct {
 // mergedWithin is how recent a merge must be for its merge commit to be watched.
 const mergedWithin = 10 * time.Minute
 
+const assignment = `[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|[^\s;&|])*`
+
+// lead is where a shell command starts, at a line or after ; & | (, past VAR=value assignments
+// and an env or mise x|exec -- wrapper.
+const lead = `(?m)(?:^|[;&|(])\s*(?:` + assignment + `\s+)*` +
+	`(?:(?:env(?:\s+` + assignment + `)*|mise\s+(?:x|exec)(?:\s+[^\s;&|]+)*?\s+--)\s+)?`
+
 var (
-	mergeCmd    = regexp.MustCompile(`(?m)(^|[;&|(]\s*)(gh-merge|gh\s+pr\s+merge)\b`)
+	mergeCmd    = regexp.MustCompile(lead + `(gh-merge|gh\s+pr\s+merge)\b`)
 	mergeAt     = regexp.MustCompile(`gh-merge|gh[ \t]+pr[ \t]+merge`)
 	mergeArgs   = regexp.MustCompile(`(?:gh-merge|gh[ \t]+pr[ \t]+merge)([^;&|>\n]*)`)
-	prCmd       = regexp.MustCompile(`(?m)(^|[;&|(]\s*)gh\s+pr\s+(create|ready)\b`)
+	prCmd       = regexp.MustCompile(lead + `gh\s+pr\s+(create|ready)\b`)
 	prAt        = regexp.MustCompile(`gh[ \t]+pr[ \t]+(?:create|ready)`)
 	prArgs      = regexp.MustCompile(`gh[ \t]+pr[ \t]+(?:create|ready)([^;&|>\n]*)`)
 	readyArg    = regexp.MustCompile(`gh[ \t]+pr[ \t]+ready[ \t]+([^-\s]\S*)`)
-	pushCmd     = regexp.MustCompile(`(?m)(^|[;&|(]\s*)git(\s+-C\s+\S+)?\s+push\b`)
+	pushCmd     = regexp.MustCompile(lead + `git(\s+-C\s+\S+)?\s+push\b`)
 	pushDelete  = regexp.MustCompile(`push\b.*(\s--delete\b|\s-d\b|\s:\S)`)
 	pushAt      = regexp.MustCompile(`git([ \t]+-C[ \t]+\S+)?[ \t]+push`)
 	pushArgs    = regexp.MustCompile(`git(?:[ \t]+-C[ \t]+\S+)?[ \t]+push([^;&|>\n]*)`)
@@ -74,7 +82,8 @@ func (h *Hook) Handle(in io.Reader, out io.Writer) error {
 		}
 	case prCmd.MatchString(command):
 		if h.enter(command, prAt, "") {
-			h.watchPR(last(readyArg, command), repoFlag(strings.Fields(last(prArgs, command))))
+			words := strings.Fields(last(prArgs, command))
+			h.watchPR(cmp.Or(last(readyArg, command), flag(words, "-H", "--head")), flag(words, "-R", "--repo"))
 		}
 	case pushCmd.MatchString(command) && !pushDelete.MatchString(command):
 		if h.enter(command, pushAt, last(pushDir, command)) {
@@ -133,14 +142,14 @@ func resolveDir(base, dir string) (string, bool) {
 	return dir, err == nil && info.IsDir()
 }
 
-// repoFlag is the value of the -R or --repo flag among words, or empty.
-func repoFlag(words []string) string {
+// flag is the value of the flag short or long among words, or empty.
+func flag(words []string, short, long string) string {
 	for i, w := range words {
 		switch {
-		case (w == "-R" || w == "--repo") && i+1 < len(words):
-			return words[i+1]
-		case strings.HasPrefix(w, "--repo="):
-			return strings.TrimPrefix(w, "--repo=")
+		case (w == short || w == long) && i+1 < len(words):
+			return strings.Trim(words[i+1], `"'`)
+		case strings.HasPrefix(w, long+"="):
+			return strings.Trim(strings.TrimPrefix(w, long+"="), `"'`)
 		}
 	}
 	return ""
@@ -149,7 +158,7 @@ func repoFlag(words []string) string {
 func (h *Hook) watchMerge(args string) {
 	var pr string
 	words := strings.Fields(args)
-	repo := repoFlag(words)
+	repo := flag(words, "-R", "--repo")
 	for i := 0; i < len(words); i++ {
 		switch w := words[i]; {
 		case w == "-R" || w == "--repo":
@@ -199,7 +208,7 @@ func (h *Hook) watchMerge(args string) {
 	h.note(fmt.Sprintf("CI for the merge commit %s is being watched; its result arrives as an hc note. Do not poll it.", short(sha)))
 }
 
-// watchPR watches the PR given by arg, or else the current branch's, in repo when given.
+// watchPR watches the PR given by arg, a number or head branch, or else the current branch's, in repo when given.
 func (h *Hook) watchPR(arg, repo string) {
 	if arg == "" && repo != "" {
 		arg, _ = h.Run(h.dir, "git", "branch", "--show-current")
