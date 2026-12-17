@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.4](https://github.com/srnnkls/gh-watch/compare/v0.7.3...v0.7.4) (2026-12-17)
+
+
+### Bug Fixes
+
+* **hook:** match wrapped commands and watch the --head branch's PR ([#17](https://github.com/srnnkls/gh-watch/issues/17)) ([cc52669](https://github.com/srnnkls/gh-watch/commit/cc526695daf5a09c7f89c0423a831afe9900aaaf))
+
+
+### Miscellaneous Tasks
+
+* take loqui 4b1c720 ([#16](https://github.com/srnnkls/gh-watch/issues/16)) ([8ebc2bc](https://github.com/srnnkls/gh-watch/commit/8ebc2bcb3cbfee965f2365ff52f48eb16db6b9f5))
+* take loqui d4da3b8 and gens 0.2.2, lock tools in mise.lock ([#14](https://github.com/srnnkls/gh-watch/issues/14)) ([2541dfc](https://github.com/srnnkls/gh-watch/commit/2541dfc94f1456f8a6b8373d7a8f6de3efc8499c))
+
 ## [0.7.3](https://github.com/srnnkls/gh-watch/compare/v0.7.2...v0.7.3) (2026-12-15)
 
 
