@@ -401,3 +401,110 @@ func TestMergeRunsWhereTheCommandChangedDirectory(t *testing.T) {
 		t.Errorf("note = %q", note)
 	}
 }
+
+func TestWrappedPushWatchesTheCommitsCI(t *testing.T) {
+	top := repoWithWorkflows(t)
+	for _, command := range []string{
+		"FOO=1 git push",
+		"env FOO=1 git push",
+		`FOO="a b" mise exec -- git push`,
+		"cd " + top + " && GENS_SRC=/x mise x -- git push",
+	} {
+		t.Run(command, func(t *testing.T) {
+			shell := &fakeShell{answers: pushedHead(top)}
+			handle(t, shell, top, command)
+			if len(shell.started) != 1 {
+				t.Errorf("started %d watches, want 1", len(shell.started))
+			}
+		})
+	}
+}
+
+func TestPushToAnotherRemoteWatchesItsRepo(t *testing.T) {
+	top := repoWithWorkflows(t)
+	shell := &fakeShell{answers: map[string]string{
+		"git rev-parse -q --verify fix/foo^{commit}":                           sha,
+		"git rev-parse -q --verify refs/remotes/github/fix/foo":                sha,
+		"git rev-parse --show-toplevel":                                        top,
+		"git remote get-url github":                                            "https://github.com/acme/rocket.git",
+		"hc ls --json --label watch=ci --label sha=" + sha + " --label for=t7": `{"terminals":[]}`,
+	}}
+
+	note := handle(t, shell, top, "GENS_SRC=/x mise x -- git push -q -u github fix/foo")
+
+	if len(shell.started) != 1 {
+		t.Fatalf("started %d watches, want 1", len(shell.started))
+	}
+	if got := watchArgs(shell.started[0]); !slices.Equal(got[:9], []string{"gh", "watch", "commit", sha, "--timeout", "2h", "--verdict", "-R", "acme/rocket"}) {
+		t.Errorf("watch = %q", got)
+	}
+	if !strings.Contains(note, "CI for 0123456 on fix/foo is being watched") {
+		t.Errorf("note = %q", note)
+	}
+}
+
+func TestWrappedPRCreateWatchesThePR(t *testing.T) {
+	for _, command := range []string{
+		`FOO=1 gh pr create --title "x"`,
+		`env GH_HOST=github.com gh pr create --title "x"`,
+		`mise x -- gh pr create --title "x"`,
+	} {
+		t.Run(command, func(t *testing.T) {
+			shell := &fakeShell{answers: map[string]string{
+				"gh pr view --json url,state":                                            `{"url":"https://github.com/acme/rocket/pull/12","state":"OPEN"}`,
+				"hc ls --json --label watch=pr --label pr=acme/rocket/12 --label for=t7": `{"terminals":[]}`,
+			}}
+			handle(t, shell, "/repo", command)
+			if len(shell.started) != 1 {
+				t.Errorf("started %d watches, want 1", len(shell.started))
+			}
+		})
+	}
+}
+
+func TestPRCreateWithHeadViewsThatBranch(t *testing.T) {
+	tests := map[string]string{
+		`gh pr create --head fix/foo --title "x"`:              "gh pr view fix/foo --json url,state",
+		`gh pr create --head=fix/foo --title "x"`:              "gh pr view fix/foo --json url,state",
+		`gh pr create -H fix/foo --title "x"`:                  "gh pr view fix/foo --json url,state",
+		`gh pr create -R acme/rocket -H fix/foo --title "x"`:   "gh pr view fix/foo -R acme/rocket --json url,state",
+		`FOO=1 gh pr create --title "x" --head fix/foo --fill`: "gh pr view fix/foo --json url,state",
+	}
+	for command, view := range tests {
+		t.Run(command, func(t *testing.T) {
+			shell := &fakeShell{answers: map[string]string{
+				"git branch --show-current": "main",
+				view:                        `{"url":"https://github.com/acme/rocket/pull/12","state":"OPEN"}`,
+				"hc ls --json --label watch=pr --label pr=acme/rocket/12 --label for=t7": `{"terminals":[]}`,
+			}}
+			note := handle(t, shell, "/repo", command)
+			if len(shell.started) != 1 || !strings.Contains(note, "PR acme/rocket/12") {
+				t.Errorf("started %q, note %q", shell.started, note)
+			}
+		})
+	}
+}
+
+func TestWrappedMergeWatchesTheMergeCommit(t *testing.T) {
+	top := repoWithWorkflows(t)
+	view, err := json.Marshal(map[string]any{
+		"state": "MERGED", "url": "https://github.com/acme/rocket/pull/30", "headRefName": "feat/x",
+		"mergedAt": now.Add(-time.Minute), "mergeCommit": map[string]string{"oid": sha},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, command := range []string{"FOO=1 gh pr merge 30 --squash", "env FOO=1 gh pr merge 30 --squash", "mise exec -- gh pr merge 30 --squash"} {
+		t.Run(command, func(t *testing.T) {
+			shell := &fakeShell{answers: map[string]string{
+				"gh pr view 30 --json state,url,headRefName,mergeCommit,mergedAt":      string(view),
+				"git rev-parse --show-toplevel":                                        top,
+				"hc ls --json --label watch=ci --label sha=" + sha + " --label for=t7": `{"terminals":[]}`,
+			}}
+			handle(t, shell, top, command)
+			if len(shell.started) != 1 {
+				t.Errorf("started %d watches, want 1", len(shell.started))
+			}
+		})
+	}
+}
