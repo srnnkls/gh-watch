@@ -22,7 +22,7 @@
     registries = {
       gh-settings = {
         registry = "loqui",
-        commit = "4b1c720cfb9a9ebf58bd014e63900822a3ff6cb9",
+        commit = "d4b36a69a798ee999217feabe8b68540776e3717",
       },
     },
     containers = {
@@ -39,7 +39,7 @@
         "jobs.gate.env.MISE_LOCKED" = { owned = "391552c099c101b131feaf24c5795a6a15bc8ec82015424e0d2b4274a369a0bf" },
         "jobs.gate.env.MISE_LOCKED_SCOPES" = { owned = "471cacee86a419f75111098ba664eeb1e7db51b9436a9821c23851df5ed52c15" },
         "jobs.gate.runs-on" = { owned = "143aa7b7add26b5b9dac6a97b3c390d5c93105c52bf6bb961bd28bc38176114a" },
-        "jobs.gate.steps" = { owned = "8226e2acf3c0c3f2969702bae09ff8d677368f00cb83e7360db3f35bee86ae53" },
+        "jobs.gate.steps" = { owned = "4efbf971e7f8f5cf9a1e54694e62f48e84cb73e3a483e18188694b3447c54fb6" },
         "jobs.gate.strategy" = { owned = "e458be59f2fbac89387195b0c55a2f10e06439d7b5c79610ba488d4ffc05e6b7" },
         "jobs.gate.timeout-minutes" = { owned = "624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4" },
         name = { owned = "ef173e6ef1eadabebf697a84c0c819b54cd6176f87a2d15098eb6316e5d84b12" },
@@ -89,7 +89,7 @@
     registries = {
       github-actions = {
         registry = "loqui",
-        commit = "4b1c720cfb9a9ebf58bd014e63900822a3ff6cb9",
+        commit = "d4b36a69a798ee999217feabe8b68540776e3717",
       },
     },
     sources = {
@@ -108,7 +108,7 @@
     registries = {
       release-please = {
         registry = "loqui",
-        commit = "4b1c720cfb9a9ebf58bd014e63900822a3ff6cb9",
+        commit = "d4b36a69a798ee999217feabe8b68540776e3717",
       },
     },
     text = {
@@ -121,7 +121,7 @@
     registries = {
       golangci-lint = {
         registry = "loqui",
-        commit = "4b1c720cfb9a9ebf58bd014e63900822a3ff6cb9",
+        commit = "d4b36a69a798ee999217feabe8b68540776e3717",
       },
     },
     text = {
@@ -143,7 +143,7 @@
     registries = {
       release-please = {
         registry = "loqui",
-        commit = "4b1c720cfb9a9ebf58bd014e63900822a3ff6cb9",
+        commit = "d4b36a69a798ee999217feabe8b68540776e3717",
       },
     },
     sources = {
@@ -155,7 +155,7 @@
     registries = {
       hk = {
         registry = "loqui",
-        commit = "4b1c720cfb9a9ebf58bd014e63900822a3ff6cb9",
+        commit = "d4b36a69a798ee999217feabe8b68540776e3717",
       },
     },
     text = {
@@ -173,8 +173,6 @@
         "settings.lockfile" = { owned = "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b" },
         "settings.lockfile_platforms[=\"linux-x64\"]" = { owned = "8def0d7e4a8dd04bd853afa8d981a0fad00544bc8fcf500a450912f130bab394" },
         "settings.lockfile_platforms[=\"macos-arm64\"]" = { owned = "b995fbcf0f43e0f868d64448ce086ce9b2be4840e5444a415c01ab493302c60f" },
-        "tasks.\"loqui:gens\".description" = { owned = "7059cf147eff6945a7f409fd0a03792e95ede77113e512e09d3876ac0d6f8fbb" },
-        "tasks.\"loqui:gens\".run" = { owned = "09daaea06747141de099faeca2408547df274a61ad3d15ea40d38a497046f69f" },
         "tasks.\"test:go\".description" = { owned = "76ce79cc9032ea388d4dc57cd341fdaf530774308fde1d9a8b9d9f5cf44dd4f5" },
         "tasks.\"test:go\".run" = { owned = "21b87d8ba3905b722972b015062532e5ebc43088fd2eae02242ce8034fd32350" },
         "tasks.test.depends[=\"test:*\"]" = { owned = "7f99be9a0fcfe66dd13d5880341407a252bb8192c9b33ffc1434cec9839843c6" },
@@ -193,7 +191,6 @@
         "settings",
         "settings.lockfile_platforms",
         "tasks",
-        "tasks.\"loqui:gens\"",
         "tasks.\"test:go\"",
         "tasks.test",
         "tasks.test.depends",
@@ -206,8 +203,6 @@
       "settings.lockfile" = "mise/mise.settings.lockfile",
       "settings.lockfile_platforms[=\"linux-x64\"]" = "mise/mise.settings.lockfile_platforms",
       "settings.lockfile_platforms[=\"macos-arm64\"]" = "mise/mise.settings.lockfile_platforms",
-      "tasks.\"loqui:gens\".description" = "mise/mise.tasks.\"loqui:gens\".description",
-      "tasks.\"loqui:gens\".run" = "mise/mise.tasks.\"loqui:gens\".run",
       "tasks.\"test:go\".description" = "mise/mise.tasks.\"test:go\".description",
       "tasks.\"test:go\".run" = "mise/mise.tasks.\"test:go\".run",
       "tasks.test.depends[=\"test:*\"]" = "mise/mise.tasks.test.depends",
@@ -224,7 +219,7 @@
     registries = {
       mise = {
         registry = "loqui",
-        commit = "4b1c720cfb9a9ebf58bd014e63900822a3ff6cb9",
+        commit = "d4b36a69a798ee999217feabe8b68540776e3717",
       },
     },
     containers = {
@@ -275,7 +270,7 @@
     registries = {
       release-please = {
         registry = "loqui",
-        commit = "4b1c720cfb9a9ebf58bd014e63900822a3ff6cb9",
+        commit = "d4b36a69a798ee999217feabe8b68540776e3717",
       },
     },
     containers = {
