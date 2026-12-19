@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.5](https://github.com/srnnkls/gh-watch/compare/v0.7.4...v0.7.5) (2026-12-19)
+
+
+### Miscellaneous Tasks
+
+* take loqui d4b36a6 and need gens 0.3.1, which pins no core ([#18](https://github.com/srnnkls/gh-watch/issues/18)) ([885e9be](https://github.com/srnnkls/gh-watch/commit/885e9bedf79b560af6996cf1cfe14a1e08d21937))
+
 ## [0.7.4](https://github.com/srnnkls/gh-watch/compare/v0.7.3...v0.7.4) (2026-12-17)
 
 
