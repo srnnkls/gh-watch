@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.6](https://github.com/srnnkls/gh-watch/compare/v0.7.5...v0.7.6) (2026-12-21)
+
+
+### Miscellaneous Tasks
+
+* need gens 0.3.2 ([#20](https://github.com/srnnkls/gh-watch/issues/20)) ([1d67f71](https://github.com/srnnkls/gh-watch/commit/1d67f7132d6de04774f8de1e8182df8356745111))
+
 ## [0.7.5](https://github.com/srnnkls/gh-watch/compare/v0.7.4...v0.7.5) (2026-12-19)
 
 
