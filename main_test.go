@@ -107,3 +107,18 @@ func TestCommitRepoPrefersRemoteContainingCommit(t *testing.T) {
 		})
 	}
 }
+
+func TestAgentHookTellsABackgroundSessionApart(t *testing.T) {
+	t.Setenv("HC_TERMINAL_ID", "t7")
+	t.Setenv("XDG_STATE_HOME", "/xdg")
+
+	t.Setenv("CLAUDE_JOB_DIR", "")
+	if h := agentHook(); h.Background || h.Terminal != "t7" || h.StateDir != "/xdg/gh-watch" {
+		t.Errorf("in an hc terminal: background %t, terminal %q, state in %q", h.Background, h.Terminal, h.StateDir)
+	}
+
+	t.Setenv("CLAUDE_JOB_DIR", "/jobs/af18dfad")
+	if h := agentHook(); !h.Background || h.StateDir != "/jobs/af18dfad/tmp" {
+		t.Errorf("in a background session: background %t, state in %q", h.Background, h.StateDir)
+	}
+}
