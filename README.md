@@ -72,7 +72,7 @@ Event streams are a GitHub preview: events are only a wake-up signal, every chan
 
 #### `gh watch commit <sha-or-url> [flags]`
 
-Watch a commit for CI status changes. Exits after the first `ci-failed` (as soon as any check fails, without waiting for the rest) or after `ci-passed` (every check completed successfully). If the commit already has a verdict when watching begins, it is reported right after `initial-state`.
+Watch a commit for CI status changes. Exits after the first `ci-failed` (as soon as any check fails, without waiting for the rest), after `ci-passed` (every check completed successfully), or after `ci-superseded` (nothing failed, but a newer push cancelled the run). If the commit already has a verdict when watching begins, it is reported right after `initial-state`.
 
 Accepts a bare SHA or a full GitHub commit URL. For a bare SHA without `-R` or `GH_REPO`, the repository is the current one if one of its remote branches contains the commit, else the first remote that has such a branch: in a fork's checkout, a commit pushed only to the fork is watched in the fork, where its CI runs.
 
@@ -158,7 +158,7 @@ Each command is looked up where it runs: after a preceding `cd <dir>`, in `git -
 | `--state` | State file: the last snapshot and ETags are saved after each poll; on start, an existing file for the same resource is diffed against instead of emitting `initial-state` | none |
 | `--only` | Report only these event types (comma-separated); `TYPE:KIND` keeps only events whose `details.kind` is `KIND`, such as `pr-pushed:force` | all |
 | `--format` | `json`, or `element` for [`<gh-watch>` elements](#elements) | `json` |
-| `--verdict` | Report a single event once the watch ends: the one that settled it (`ci-passed`, `ci-failed`, `pr-merged`, `pr-closed`, the `release-*` verdicts, or the `--exit-on`/`--once` event), else `timeout` or `watch-error` | `false` |
+| `--verdict` | Report a single event once the watch ends: the one that settled it (`ci-passed`, `ci-failed`, `ci-superseded`, `pr-merged`, `pr-closed`, the `release-*` verdicts, or the `--exit-on`/`--once` event), else `timeout` or `watch-error` | `false` |
 | `--send` | Also send each report to this hc terminal with `hc send` | none |
 
 Set `GH_WATCH_DEBUG=1` to log each poll to stderr: the resource and its state, the events found, and the next poll or the exit. Stdout keeps carrying only the JSON events.
@@ -173,6 +173,7 @@ With `--state`, events that happened while the watcher was down (sleep, restart)
 | `1` | It ended badly: `ci-failed` for `commit`, `pr-closed` (closed without merging) for `pr`, `release-build-failed` or `release-incomplete` for `release`, or one of these or a `failed` `checks-settled` as the `--exit`/`--exit-on`/`--once` event |
 | `2` | Bad arguments, or the resource cannot be read (not found, no permission, not authenticated) |
 | `3` | GitHub stayed unreachable after retrying (see [Errors](#errors)) |
+| `4` | `ci-superseded`, or a `superseded` `checks-settled` as the `--exit`/`--exit-on`/`--once` event: CI gave no verdict on this commit |
 | `124` | `--timeout` elapsed (while a merged or closed PR is still being watched, its own code is used instead) |
 | `130` | Interrupted (SIGINT or SIGTERM) |
 
@@ -272,9 +273,10 @@ The first event emitted is always `initial-state` — a snapshot of the resource
 |-------|-------------|
 | `initial-state` | Snapshot of current state, including `status` (`open`, `merged`, `closed`) for PRs (always first, never triggers `--exit`, `--exit-on` or `--once`) |
 | `ci-passed` | Every check on the head commit completed with `success`, `skipped` or `neutral`; queued, running and waiting checks never count as passed |
-| `ci-failed` | A check on the head commit concluded `failure`, `timed_out`, `cancelled` or `startup_failure`; emitted on the first failure without waiting for the remaining checks, and once per head commit (again after a re-run fails anew) |
-| `check` | A check run, commit status or check-less workflow run changed outcome; `details.outcome` is `running`, `waiting` (awaiting approval or environment protection, `action_required`), `passed` or `failed` |
-| `checks-settled` | No check on the head commit has been running for 30s; `details.outcome` is `failed`, `waiting` or `passed`. Fires again after a re-run or for a new head commit |
+| `ci-failed` | A check on the head commit concluded `failure`, `timed_out`, `startup_failure`, or `cancelled` without being superseded; emitted on the first failure without waiting for the remaining checks, and once per head commit (again after a re-run fails anew) |
+| `ci-superseded` | No check failed or still runs, but some were `cancelled` and a [newer run](#superseded-runs) on another commit took their place; `names` lists them, `superseded_by` and `url` give that run's commit and page |
+| `check` | A check run, commit status or check-less workflow run changed outcome; `details.outcome` is `running`, `waiting` (awaiting approval or environment protection, `action_required`), `passed`, `failed` or `superseded` |
+| `checks-settled` | No check on the head commit has been running for 30s; `details.outcome` is `failed`, `superseded`, `waiting` or `passed`. Fires again after a re-run or for a new head commit |
 | `review-submitted` | A review was submitted |
 | `comment-added` | A new comment was posted; inline review comments carry `inline: true`, `path`, `line` and `in_reply_to` |
 | `pr-pushed` | The PR's head moved; `kind` is `normal` (the new head descends from the old one) or `force` (diverged, behind, or the old head is gone), `before`/`after` hold the SHAs |
@@ -303,6 +305,15 @@ The first event emitted is always `initial-state` — a snapshot of the resource
 | `watch-error` | With `--verdict`: the watch ended without settling, for example because the resource could not be read; `summary` says why |
 
 Checks cover check runs (latest per name), commit statuses (latest per context), and workflow runs that have no jobs yet: queued runs, runs awaiting approval (e.g. from bot branches or first-time contributors) and runs that failed to start. `ci-passed` and `ci-failed` remain the aggregate verdict; `check` and `checks-settled` add detail.
+
+### Superseded runs
+
+A workflow's concurrency group cancels the run of one push when the next push arrives. Such a run says nothing about its commit, so its cancelled checks are not failures when a newer run of the same workflow exists on the same branch of the same repository:
+
+- on another commit, the checks are `superseded`, and the watch ends with `ci-superseded` once the remaining checks completed without a failure;
+- on the same commit, the newer run's checks count and the cancelled ones are left out.
+
+A run that skipped all its jobs supersedes nothing, and a cancelled run with nothing after it fails. For `gh watch release` a cancelled release build always fails: the newer run builds another commit.
 
 ### `ci-failed` details
 

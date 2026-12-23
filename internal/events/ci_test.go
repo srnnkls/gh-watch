@@ -146,3 +146,39 @@ func TestChecksSettledExitCode(t *testing.T) {
 		t.Error("expected a passed settle to exit 0")
 	}
 }
+
+func TestSupersededChecksAreNoFailure(t *testing.T) {
+	at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	const newer = "https://github.com/o/r/actions/runs/12"
+	superseded := checks.CheckRun{
+		ID: 2, Name: "gate (mini)", Status: "COMPLETED", Conclusion: "CANCELLED", CompletedAt: at,
+		SupersededBy: checks.Successor{SHA: "3581cd3aaaa", URL: newer},
+	}
+	passed := checks.CheckRun{ID: 1, Name: "gate (ubuntu)", Status: "COMPLETED", Conclusion: "SUCCESS", CompletedAt: at}
+	running := checks.CheckRun{ID: 1, Name: "gate (ubuntu)", Status: "IN_PROGRESS"}
+	state := func(runs ...checks.CheckRun) *commit.State {
+		return &commit.State{SHA: "5d3d0f0bbbb", CheckRuns: runs, FetchedAt: at}
+	}
+
+	if got := aggregate(DiffCommit(state(running), state(running, superseded))); len(got) != 0 {
+		t.Errorf("verdict while a check runs: %+v", got)
+	}
+
+	got := aggregate(DiffCommit(state(running, superseded), state(passed, superseded)))
+	if len(got) != 1 || got[0].Event != CISuperseded {
+		t.Fatalf("events = %+v, want one ci-superseded", got)
+	}
+	if want := "CI superseded by a newer run on 3581cd3: gate (mini)"; got[0].Summary != want {
+		t.Errorf("summary = %q, want %q", got[0].Summary, want)
+	}
+	if got[0].Details["url"] != newer {
+		t.Errorf("url = %v, want the newer run's %s", got[0].Details["url"], newer)
+	}
+
+	if again := aggregate(DiffCommit(state(passed, superseded), state(passed, superseded))); len(again) != 0 {
+		t.Errorf("reported again: %+v", again)
+	}
+	if initial := DiffCommit(nil, state(passed, superseded)); !strings.Contains(initial[0].Summary, "1/2 passed, 1 superseded") {
+		t.Errorf("initial state = %q", initial[0].Summary)
+	}
+}

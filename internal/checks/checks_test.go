@@ -40,6 +40,7 @@ func TestAggregate(t *testing.T) {
 	run := CheckRun{Status: "IN_PROGRESS"}
 	queued := CheckRun{Status: "QUEUED"}
 	wait := CheckRun{Status: "COMPLETED", Conclusion: "ACTION_REQUIRED"}
+	superseded := CheckRun{Status: "COMPLETED", Conclusion: "CANCELLED", SupersededBy: Successor{SHA: "def", URL: "https://example.com/runs/12"}}
 
 	tests := []struct {
 		name string
@@ -53,6 +54,10 @@ func TestAggregate(t *testing.T) {
 		{"waiting blocks pass", []CheckRun{pass, wait}, Waiting},
 		{"running outranks waiting", []CheckRun{wait, run}, Running},
 		{"failure outranks waiting", []CheckRun{wait, fail}, Failed},
+		{"superseded never passes", []CheckRun{pass, superseded}, Superseded},
+		{"superseded outranks waiting", []CheckRun{superseded, wait}, Superseded},
+		{"running outranks superseded", []CheckRun{superseded, run}, Running},
+		{"failure outranks superseded", []CheckRun{superseded, fail}, Failed},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

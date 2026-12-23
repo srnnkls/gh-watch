@@ -8,6 +8,7 @@ const (
 	ExitFailure     = 1
 	ExitUsage       = 2
 	ExitUnreachable = 3
+	ExitSuperseded  = 4
 	ExitTimeout     = 124
 	ExitInterrupted = 130
 )

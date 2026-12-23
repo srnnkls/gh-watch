@@ -187,6 +187,8 @@ func initialStateEvent(state *pr.State, now time.Time) Event {
 			parts = append(parts, fmt.Sprintf("CI: %d/%d passed, %d pending", s.Passed, s.Total, s.Pending))
 		case s.Failed > 0:
 			parts = append(parts, fmt.Sprintf("CI: %d/%d passed, %d failed", s.Passed, s.Total, s.Failed))
+		case s.Superseded > 0:
+			parts = append(parts, fmt.Sprintf("CI: %d/%d passed, %d superseded", s.Passed, s.Total, s.Superseded))
 		case s.Waiting > 0:
 			parts = append(parts, fmt.Sprintf("CI: %d/%d passed, %d waiting", s.Passed, s.Total, s.Waiting))
 		default:
@@ -247,6 +249,7 @@ func initialStateEvent(state *pr.State, now time.Time) Event {
 			"failed":            s.Failed,
 			"pending":           s.Pending,
 			"waiting":           s.Waiting,
+			"superseded":        s.Superseded,
 			"reviews":           len(state.Reviews),
 			"head_sha":          state.HeadSHA,
 			"draft":             state.IsDraft,

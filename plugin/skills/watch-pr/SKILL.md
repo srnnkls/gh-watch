@@ -95,8 +95,8 @@ Common flags:
 | `initial-state` | Snapshot of PR state at the moment watching started (always emitted first) |
 | `ci-passed` | Every check on the head commit completed with `success`, `skipped` or `neutral` |
 | `ci-failed` | A check on the head commit failed; emitted on the first failure, once per head commit (again after a re-run fails anew) |
-| `check` | A check run, commit status or check-less workflow run changed outcome; `details.outcome` is `running`, `waiting`, `passed` or `failed` |
-| `checks-settled` | No check on the head commit has been running for 30s; `details.outcome` is `failed`, `waiting` or `passed` |
+| `check` | A check run, commit status or check-less workflow run changed outcome; `details.outcome` is `running`, `waiting`, `passed`, `failed` or `superseded` |
+| `checks-settled` | No check on the head commit has been running for 30s; `details.outcome` is `failed`, `superseded`, `waiting` or `passed` |
 | `review-submitted` | A review was submitted |
 | `comment-added` | A new comment was posted; inline review comments carry `inline: true`, `path`, `line` and `in_reply_to` |
 | `pr-pushed` | The head moved; `kind` is `normal` or `force`, `before`/`after` hold the SHAs |
