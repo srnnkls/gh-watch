@@ -1,5 +1,6 @@
 // Package hook starts the watches an agent's shell command calls for, each in a background hc
-// terminal that sends its reports to the agent as <gh-watch> elements.
+// terminal that sends its reports to the agent as <gh-watch> elements. A Claude Code background
+// session, which no hc terminal reaches, is told the commands of its watches instead.
 package hook
 
 import (
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -20,13 +22,15 @@ type Runner func(dir, name string, args ...string) (string, error)
 // Hook handles one PostToolUse event of the agent in hc terminal Terminal.
 type Hook struct {
 	Terminal string
-	Run      Runner
-	Now      func() time.Time
-	StateDir string // where PR watches keep their state
+	// Background is set in a Claude Code background session. Its Terminal, inherited from the daemon
+	// all of them share, belongs to another session.
+	Background bool
+	Run        Runner
+	Now        func() time.Time
+	StateDir   string // where PR watches keep their state
 
-	dir      string
-	notes    []string
-	releases []string
+	dir   string
+	notes []string
 }
 
 // mergedWithin is how recent a merge must be for its merge commit to be watched.
@@ -60,7 +64,7 @@ var (
 
 // Handle reads a PostToolUse event from in and writes the hook's answer, if any, to out.
 func (h *Hook) Handle(in io.Reader, out io.Writer) error {
-	if h.Terminal == "" {
+	if h.Terminal == "" && !h.Background {
 		return nil
 	}
 	var event struct {
@@ -91,10 +95,6 @@ func (h *Hook) Handle(in io.Reader, out io.Writer) error {
 		}
 	}
 
-	if len(h.releases) > 0 {
-		h.note(fmt.Sprintf("Release %s is being watched until its binaries are attached; the result arrives as an hc note. Do not poll it.",
-			strings.Join(h.releases, ", ")))
-	}
 	if len(h.notes) == 0 {
 		return nil
 	}
@@ -196,16 +196,14 @@ func (h *Hook) watchMerge(args string) {
 		return
 	}
 	sha := merged.MergeCommit.OID
-	h.launchCI(sha, repo)
+	h.watchCI("the merge commit "+short(sha), sha, repo)
 	if releaseHead.MatchString(merged.HeadRefName) {
 		if h.publishesReleases(repo) {
 			h.watchRelease(repo, "--commit", sha)
 		} else {
 			h.watchTag(repo, sha)
 		}
-		return
 	}
-	h.note(fmt.Sprintf("CI for the merge commit %s is being watched; its result arrives as an hc note. Do not poll it.", short(sha)))
 }
 
 // watchPR watches the PR given by arg, a number or head branch, or else the current branch's, in repo when given.
@@ -226,13 +224,17 @@ func (h *Hook) watchPR(arg, repo string) {
 	}
 	repo, number, _ := pullKey(url)
 	key := repo + "/" + number
-	if !h.running("watch=pr", "pr="+key) {
-		state := filepath.Join(h.StateDir, "pr", strings.ReplaceAll(repo, "/", "_")+"_"+number+".json")
-		h.launch([]string{"watch=pr", "pr=" + key},
-			"pr", number, "-R", repo, "--state", state,
-			"--only", strings.Join(prReports, ","))
+	state := filepath.Join(h.StateDir, "pr", strings.ReplaceAll(repo, "/", "_")+"_"+number+".json")
+	args := []string{"pr", number, "-R", repo, "--state", state, "--only", strings.Join(prReports, ",")}
+	if h.Background {
+		// --exit-on takes no TYPE:KIND.
+		ends := slices.DeleteFunc(slices.Clone(prReports), func(e string) bool { return strings.Contains(e, ":") })
+		args = append(args, "--exit-on", strings.Join(ends, ","))
 	}
-	h.note(fmt.Sprintf("PR %s is being watched: new reviews, comments and CI results arrive as hc messages. Do not poll it.", key))
+	h.watch("PR "+key, ": new reviews, comments and CI results arrive as hc messages", []string{"watch=pr", "pr=" + key}, args...)
+	if h.Background {
+		h.note("It ends with each report; start it again for the next one until the PR is merged or closed.")
+	}
 }
 
 // prReports are the PR events an agent hears about; pushes only when forced, since its own are not news.
@@ -327,24 +329,23 @@ func (h *Hook) watchCommit(sha, branch, remote string) {
 	if !h.hasWorkflows() {
 		return
 	}
-	if url := h.openPR("pr", "view", branch); url != "" {
-		if repo, number, _ := pullKey(url); h.running("watch=pr", "pr="+repo+"/"+number) {
-			return
+	if !h.Background {
+		if url := h.openPR("pr", "view", branch); url != "" {
+			if repo, number, _ := pullKey(url); h.running("watch=pr", "pr="+repo+"/"+number) {
+				return
+			}
 		}
 	}
-	h.launchCI(sha, h.repoOf(remote))
-	h.note(fmt.Sprintf("CI for %s on %s is being watched; its result arrives as an hc note. Do not poll it.", short(sha), branch))
+	h.watchCI(short(sha)+" on "+branch, sha, h.repoOf(remote))
 }
 
-func (h *Hook) launchCI(sha, repo string) {
-	if h.running("watch=ci", "sha="+sha) {
-		return
-	}
+// watchCI watches the CI of sha, which the agent knows as commit.
+func (h *Hook) watchCI(commit, sha, repo string) {
 	args := []string{"commit", sha, "--timeout", "2h", "--verdict"}
 	if repo != "" {
 		args = append(args, "-R", repo)
 	}
-	h.launch([]string{"watch=ci", "sha=" + sha}, args...)
+	h.watch("CI for "+commit, "; its result arrives as an hc note", []string{"watch=ci", "sha=" + sha}, args...)
 }
 
 // watchRelease watches the release in repo given by target: a tag, or --commit and a SHA.
@@ -352,22 +353,17 @@ func (h *Hook) watchRelease(repo string, target ...string) {
 	if repo == "" {
 		return
 	}
-	h.releases = append(h.releases, strings.Join(target, " ")+" in "+repo)
-	label := "release=" + repo + ":" + strings.Join(target, " ")
-	if h.running("watch=release", label) {
-		return
-	}
-	h.launch([]string{"watch=release", label}, append(append([]string{"release"}, target...), "-R", repo, "--timeout", "3h", "--verdict")...)
+	name := strings.Join(target, " ")
+	h.watch("Release "+name+" in "+repo, " until its binaries are attached; the result arrives as an hc note",
+		[]string{"watch=release", "release=" + repo + ":" + name},
+		append(append([]string{"release"}, target...), "-R", repo, "--timeout", "3h", "--verdict")...)
 }
 
 // watchTag watches repo for the first tag whose commit contains sha.
 func (h *Hook) watchTag(repo, sha string) {
-	h.note(fmt.Sprintf("The release tag containing %s in %s is being watched; it arrives as an hc note. Do not poll it.", short(sha), repo))
-	label := "tag=" + repo + ":" + sha
-	if h.running("watch=tag", label) {
-		return
-	}
-	h.launch([]string{"watch=tag", label}, "tag", "--contains", sha, "-R", repo, "--exit-on", "tag-created", "--timeout", "3h", "--verdict")
+	h.watch("The release tag containing "+short(sha)+" in "+repo, "; it arrives as an hc note",
+		[]string{"watch=tag", "tag=" + repo + ":" + sha},
+		"tag", "--contains", sha, "-R", repo, "--exit-on", "tag-created", "--timeout", "3h", "--verdict")
 }
 
 // publishesReleases reports whether repo has a GitHub release, assuming it does when that is unknown.
@@ -376,15 +372,46 @@ func (h *Hook) publishesReleases(repo string) bool {
 	return err != nil || out != "[]"
 }
 
+// watch runs gh watch with args unless a watch with labels runs already, and tells the agent that subject
+// is watched and how its reports arrive. A background session is told the command to run itself.
+func (h *Hook) watch(subject, arrival string, labels []string, args ...string) {
+	args = append(args, "--format", "element")
+	if h.Background {
+		h.note(fmt.Sprintf("%s is not being watched, because no report can reach a background session. "+
+			"Unless it already runs, start this yourself with run_in_background; it wakes you with the report when it ends: `gh watch %s`.",
+			subject, shellJoin(args)))
+		return
+	}
+	if !h.running(labels...) {
+		if err := h.launch(labels, args); err != nil {
+			h.note(fmt.Sprintf("%s is not being watched, because starting gh watch failed: %v.", subject, err))
+			return
+		}
+	}
+	h.note(fmt.Sprintf("%s is being watched%s. Do not poll it.", subject, arrival))
+}
+
 // launch starts gh watch with args in a background hc terminal under the agent's, labelled with labels.
-func (h *Hook) launch(labels []string, args ...string) {
+func (h *Hook) launch(labels, args []string) error {
 	run := append([]string{"run", "--bg", "--no-notify", "--parent", h.Terminal}, h.labelArgs(labels)...)
 	run = append(run, "--", "gh", "watch")
 	run = append(run, args...)
-	run = append(run, "--format", "element", "--send", h.Terminal)
-	if _, err := h.Run(h.dir, "hc", run...); err != nil {
-		h.note(fmt.Sprintf("Starting gh watch %s failed: %v.", args[0], err))
+	_, err := h.Run(h.dir, "hc", append(run, "--send", h.Terminal)...)
+	return err
+}
+
+var shellSafe = regexp.MustCompile(`^[\w@%+=:,./-]+$`)
+
+// shellJoin is args as words of a POSIX shell command, quoted where needed.
+func shellJoin(args []string) string {
+	words := make([]string, 0, len(args))
+	for _, a := range args {
+		if !shellSafe.MatchString(a) {
+			a = "'" + strings.ReplaceAll(a, "'", `'\''`) + "'"
+		}
+		words = append(words, a)
 	}
+	return strings.Join(words, " ")
 }
 
 // running reports whether the agent already has a watch with labels.

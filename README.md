@@ -37,7 +37,7 @@ Claude will invoke the right skill automatically when you ask things like *"watc
 
 ### Hook
 
-For agents running in [hc](https://github.com/srnnkls/herdr) terminals, `gh watch hook` starts the right watch after each shell command, without the agent asking. Register it as a `PostToolUse` hook on the shell tool:
+For agents running in [hc](https://github.com/srnnkls/herdr) terminals, `gh watch hook` starts the right watch after each shell command, without the agent asking; Claude Code background sessions are told the command to run instead. Register it as a `PostToolUse` hook on the shell tool:
 
 ```json
 {"hooks": {"PostToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "gh watch hook", "timeout": 10}]}]}}
@@ -142,7 +142,9 @@ Reads a Claude Code or Codex `PostToolUse` event on stdin and, when the agent ru
 | `gh pr create`, `gh pr ready [<pr>]` | The open PR: CI verdicts, reviews, review requests, comments, merge, close, reopen, draft, auto-merge and merge-queue changes, and force pushes |
 | `gh pr merge`, `gh-merge` | CI of the merge commit, merged within the last 10 minutes; for a `release-plz-*` or `release-please--*` branch, also the release it creates, or in a repository without GitHub releases the first tag that contains the merge commit |
 
-Each command is looked up where it runs: after a preceding `cd <dir>`, in `git -C <dir>`, or in the repository of `-R`/`--repo`. Pushes and merges are watched only in repositories with GitHub Actions workflows. Each watch runs as `gh watch … --format element --send <agent>` in a background hc terminal under the agent's, labelled so a second identical command does not start a second watch; CI, release and tag watches use `--verdict` and give up after 2h and 3h. PR watches keep their state under `$XDG_STATE_HOME/gh-watch/pr/`. The hook answers with `additionalContext` telling the agent the result will arrive and not to poll. It always exits 0: a failure is logged to stderr and never blocks the agent.
+Each command is looked up where it runs: after a preceding `cd <dir>`, in `git -C <dir>`, or in the repository of `-R`/`--repo`. Pushes and merges are watched only in repositories with GitHub Actions workflows. Each watch runs as `gh watch … --format element --send <agent>` in a background hc terminal under the agent's, labelled so a second identical command does not start a second watch; CI, release and tag watches use `--verdict` and give up after 2h and 3h. PR watches keep their state under `$XDG_STATE_HOME/gh-watch/pr/`. The hook answers with `additionalContext` telling the agent the result will arrive and not to poll, or that nothing is watched when the watch did not start. It always exits 0: a failure is logged to stderr and never blocks the agent.
+
+In a Claude Code [background session](https://code.claude.com/docs/en/agent-view), recognised by `CLAUDE_JOB_DIR`, the hook starts nothing. All background sessions share a daemon and inherit the `HC_TERMINAL_ID` of the terminal it was started from, so a report sent there would reach another session. The hook answers with the `gh watch … --format element` command instead, for the agent to run with `run_in_background`: the session is woken when the command ends. A PR's command ends with each report (`--exit-on`) and resumes from its `--state` file under `$CLAUDE_JOB_DIR/tmp/pr/` when run again.
 
 ### Flags
 

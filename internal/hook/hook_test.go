@@ -25,6 +25,7 @@ var now = time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
 // fakeShell answers commands from a table and records the hc terminals started.
 type fakeShell struct {
 	answers map[string]string
+	runErr  error // what hc run fails with
 	dirs    []string
 	started [][]string
 }
@@ -33,6 +34,9 @@ func (f *fakeShell) run(dir, name string, args ...string) (string, error) {
 	f.dirs = append(f.dirs, dir)
 	line := strings.Join(append([]string{name}, args...), " ")
 	if name == "hc" && len(args) > 0 && args[0] == "run" {
+		if f.runErr != nil {
+			return "", f.runErr
+		}
 		f.started = append(f.started, args)
 		return "", nil
 	}
@@ -56,11 +60,21 @@ func repoWithWorkflows(t *testing.T) string {
 
 func handle(t *testing.T, shell *fakeShell, cwd, command string) string {
 	t.Helper()
+	return answer(t, &Hook{Terminal: agent, Run: shell.run, Now: func() time.Time { return now }, StateDir: "/state"}, cwd, command)
+}
+
+// handleInBackground is handle for a background session, which inherits the hc terminal of another one.
+func handleInBackground(t *testing.T, shell *fakeShell, cwd, command string) string {
+	t.Helper()
+	return answer(t, &Hook{Terminal: agent, Background: true, Run: shell.run, Now: func() time.Time { return now }, StateDir: "/job/tmp"}, cwd, command)
+}
+
+func answer(t *testing.T, h *Hook, cwd, command string) string {
+	t.Helper()
 	in, err := json.Marshal(map[string]any{"cwd": cwd, "tool_input": map[string]string{"command": command}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := Hook{Terminal: agent, Run: shell.run, Now: func() time.Time { return now }, StateDir: "/state"}
 	var out bytes.Buffer
 	if err := h.Handle(bytes.NewReader(in), &out); err != nil {
 		t.Fatal(err)
@@ -68,19 +82,19 @@ func handle(t *testing.T, shell *fakeShell, cwd, command string) string {
 	if out.Len() == 0 {
 		return ""
 	}
-	var answer struct {
+	var got struct {
 		HookSpecificOutput struct {
 			HookEventName     string `json:"hookEventName"`
 			AdditionalContext string `json:"additionalContext"`
 		} `json:"hookSpecificOutput"`
 	}
-	if err := json.Unmarshal(out.Bytes(), &answer); err != nil {
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
 		t.Fatalf("answer %q: %v", out.String(), err)
 	}
-	if answer.HookSpecificOutput.HookEventName != "PostToolUse" {
-		t.Errorf("hookEventName = %q", answer.HookSpecificOutput.HookEventName)
+	if got.HookSpecificOutput.HookEventName != "PostToolUse" {
+		t.Errorf("hookEventName = %q", got.HookSpecificOutput.HookEventName)
 	}
-	return answer.HookSpecificOutput.AdditionalContext
+	return got.HookSpecificOutput.AdditionalContext
 }
 
 func pushedHead(top string) map[string]string {
@@ -506,5 +520,143 @@ func TestWrappedMergeWatchesTheMergeCommit(t *testing.T) {
 				t.Errorf("started %d watches, want 1", len(shell.started))
 			}
 		})
+	}
+}
+
+func TestBackgroundSessionGetsTheCommandOfItsWatch(t *testing.T) {
+	top := repoWithWorkflows(t)
+	merged := func(head string) string {
+		view, err := json.Marshal(map[string]any{
+			"state": "MERGED", "url": "https://github.com/acme/rocket/pull/30", "headRefName": head,
+			"mergedAt": now.Add(-time.Minute), "mergeCommit": map[string]string{"oid": sha},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(view)
+	}
+	const mergeView = "gh pr view 30 --json state,url,headRefName,mergeCommit,mergedAt"
+	const ci = "`gh watch commit " + sha + " --timeout 2h --verdict -R acme/rocket --format element`"
+	tests := map[string]struct {
+		command string
+		answers map[string]string
+		want    []string
+	}{
+		"push": {"git push", pushedHead(top), []string{ci}},
+		"merge": {
+			"gh pr merge 30 --squash",
+			map[string]string{mergeView: merged("feat/x"), "git rev-parse --show-toplevel": top},
+			[]string{ci},
+		},
+		"merge of a release PR": {
+			"gh pr merge 30 --squash",
+			map[string]string{mergeView: merged("release-plz-1"), "git rev-parse --show-toplevel": top, releaseList: `[{"tagName":"v1.1.0"}]`},
+			[]string{ci, "`gh watch release --commit " + sha + " -R acme/rocket --timeout 3h --verdict --format element`"},
+		},
+		"merge of a release PR without GitHub releases": {
+			"gh pr merge 30 --squash",
+			map[string]string{mergeView: merged("release-plz-1"), "git rev-parse --show-toplevel": top, releaseList: "[]"},
+			[]string{ci, "`gh watch tag --contains " + sha + " -R acme/rocket --exit-on tag-created --timeout 3h --verdict --format element`"},
+		},
+		"tag push": {
+			"git push origin v1.2.0",
+			map[string]string{
+				"git show-ref -q --verify refs/tags/v1.2.0": "",
+				"git remote get-url origin":                 origin,
+				releaseList:                                 `[{"tagName":"v1.1.0"}]`,
+			},
+			[]string{"`gh watch release v1.2.0 -R acme/rocket --timeout 3h --verdict --format element`"},
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			shell := &fakeShell{answers: tt.answers}
+
+			note := handleInBackground(t, shell, top, tt.command)
+
+			if len(shell.started) != 0 {
+				t.Errorf("started %q", shell.started)
+			}
+			for _, want := range append(tt.want, "run_in_background", "is not being watched") {
+				if !strings.Contains(note, want) {
+					t.Errorf("note misses %s:\n%s", want, note)
+				}
+			}
+			for _, wrong := range []string{"Do not poll", "--send", agent} {
+				if strings.Contains(note, wrong) {
+					t.Errorf("note has %q:\n%s", wrong, note)
+				}
+			}
+		})
+	}
+}
+
+func TestBackgroundSessionsPRWatchEndsWithEachReport(t *testing.T) {
+	shell := &fakeShell{answers: map[string]string{
+		"gh pr view --json url,state": `{"url":"https://github.com/acme/rocket/pull/12","state":"OPEN"}`,
+	}}
+
+	note := handleInBackground(t, shell, "/repo", "gh pr create --fill")
+
+	if len(shell.started) != 0 {
+		t.Errorf("started %q", shell.started)
+	}
+	_, command, _ := strings.Cut(note, "`")
+	command, _, _ = strings.Cut(command, "`")
+	words := strings.Fields(command)
+	if want := strings.Fields("gh watch pr 12 -R acme/rocket --state /job/tmp/pr/acme_rocket_12.json --only"); !slices.Equal(words[:min(len(want), len(words))], want) {
+		t.Fatalf("command = %q, want prefix %q", words, want)
+	}
+	exitOn := strings.Split(flag(words, "", "--exit-on"), ",")
+	for _, event := range []string{"ci-passed", "ci-failed", "review-submitted", "comment-added", "pr-merged", "pr-closed"} {
+		if !slices.Contains(exitOn, event) {
+			t.Errorf("--exit-on %q misses %s", exitOn, event)
+		}
+	}
+	if slices.ContainsFunc(exitOn, func(e string) bool { return strings.HasPrefix(e, "pr-pushed") }) {
+		t.Errorf("--exit-on %q ends the watch on the agent's own pushes", exitOn)
+	}
+	if slices.Contains(words, "--verdict") {
+		t.Error("--verdict reports one event of a poll and drops the others")
+	}
+	if !strings.Contains(note, "start it again") {
+		t.Errorf("note = %q", note)
+	}
+}
+
+func TestBackgroundSessionIsAnsweredOutsideHC(t *testing.T) {
+	top := repoWithWorkflows(t)
+	shell := &fakeShell{answers: pushedHead(top)}
+
+	note := answer(t, &Hook{Background: true, Run: shell.run, Now: time.Now}, top, "git push")
+
+	if !strings.Contains(note, "gh watch commit "+sha) {
+		t.Errorf("note = %q", note)
+	}
+}
+
+func TestBackgroundSessionsCommandIsQuotedForTheShell(t *testing.T) {
+	top := repoWithWorkflows(t)
+	shell := &fakeShell{answers: map[string]string{
+		"git tag --points-at HEAD":  "v1;it's$(id)",
+		"git remote get-url origin": origin,
+		releaseList:                 `[{"tagName":"v1.1.0"}]`,
+	}}
+
+	note := handleInBackground(t, shell, top, "git push --tags")
+
+	if want := `gh watch release 'v1;it'\''s$(id)' -R acme/rocket`; !strings.Contains(note, want) {
+		t.Errorf("note misses %s:\n%s", want, note)
+	}
+}
+
+func TestAWatchThatDoesNotStartIsNotPromised(t *testing.T) {
+	top := repoWithWorkflows(t)
+	shell := &fakeShell{answers: pushedHead(top), runErr: errors.New("hc: exit status 1")}
+
+	note := handle(t, shell, top, "git push")
+
+	if strings.Contains(note, "Do not poll") || !strings.Contains(note, "is not being watched") || !strings.Contains(note, "hc: exit status 1") {
+		t.Errorf("note = %q", note)
 	}
 }

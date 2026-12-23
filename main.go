@@ -363,11 +363,13 @@ func main() {
 			"(HC_TERMINAL_ID), it watches CI after a git push, the PR after gh pr create or gh pr ready, the\n" +
 			"merge commit after gh pr merge, and the release after a release PR's merge or a tag push. Each\n" +
 			"watch runs in a background hc terminal under the agent's and sends its reports to the agent as\n" +
-			"<gh-watch> elements; the hook's answer tells the agent not to poll. Failures never block the agent.",
+			"<gh-watch> elements; the hook's answer tells the agent not to poll. In a Claude Code background\n" +
+			"session (CLAUDE_JOB_DIR), whose HC_TERMINAL_ID is another session's, it starts nothing and answers\n" +
+			"with the command for the agent to run in the background itself. Failures never block the agent.",
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			_ = os.Setenv("GH_NO_UPDATE_NOTIFIER", "1")
-			h := hook.Hook{Terminal: os.Getenv("HC_TERMINAL_ID"), Run: runIn, Now: time.Now, StateDir: stateDir()}
+			h := agentHook()
 			if err := h.Handle(os.Stdin, os.Stdout); err != nil {
 				fmt.Fprintln(os.Stderr, "gh watch hook:", err)
 			}
@@ -503,6 +505,16 @@ func unsettled(err error) events.Event {
 	}
 	e.ID = string(e.Event) + ":" + e.Timestamp.Format(time.RFC3339)
 	return e
+}
+
+// agentHook is the hook of the agent whose environment this is.
+func agentHook() hook.Hook {
+	h := hook.Hook{Terminal: os.Getenv("HC_TERMINAL_ID"), Run: runIn, Now: time.Now, StateDir: stateDir()}
+	if job := os.Getenv("CLAUDE_JOB_DIR"); job != "" { // set in every Claude Code background session, and only there
+		h.Background = true
+		h.StateDir = filepath.Join(job, "tmp")
+	}
+	return h
 }
 
 // runIn runs name with args in dir and returns its trimmed stdout.
