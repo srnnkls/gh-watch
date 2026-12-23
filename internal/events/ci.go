@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/justincampbell/gh-watch/internal/checks"
@@ -73,14 +74,15 @@ func settledEvents(old, cur ciSnapshot, env Env) []Event {
 		Timestamp: env.now(),
 		ID:        fmt.Sprintf("checks-settled:%s:%s:%s", cur.SHA, outcome, fingerprint(cur.Checks)),
 		Event:     ChecksSettled,
-		Summary:   fmt.Sprintf("Checks settled: %s (%d passed, %d failed, %d waiting)", outcome, s.Passed, s.Failed, s.Waiting),
+		Summary:   fmt.Sprintf("Checks settled: %s (%d passed, %d failed, %d waiting, %d superseded)", outcome, s.Passed, s.Failed, s.Waiting, s.Superseded),
 		Details: map[string]interface{}{
-			"outcome": string(outcome),
-			"sha":     cur.SHA,
-			"checks":  s.Total,
-			"passed":  s.Passed,
-			"failed":  s.Failed,
-			"waiting": s.Waiting,
+			"outcome":    string(outcome),
+			"sha":        cur.SHA,
+			"checks":     s.Total,
+			"passed":     s.Passed,
+			"failed":     s.Failed,
+			"waiting":    s.Waiting,
+			"superseded": s.Superseded,
 		},
 	}}
 }
@@ -116,9 +118,34 @@ func diffCI(oldSHA string, oldChecks []checks.CheckRun, newSHA string, newChecks
 			Summary:   "All CI checks passed",
 			Details:   map[string]interface{}{"checks": len(newChecks)},
 		}}
+	case checks.Superseded:
+		if sameHead && oldAgg == checks.Superseded {
+			return nil
+		}
+		return []Event{ciSupersededEvent(newSHA, newChecks, now)}
 	case checks.Running, checks.Waiting:
 	}
 	return nil
+}
+
+func ciSupersededEvent(sha string, runs []checks.CheckRun, now time.Time) Event {
+	superseded := slices.DeleteFunc(slices.Clone(runs), func(c checks.CheckRun) bool { return c.Outcome() != checks.Superseded })
+	names := make([]string, 0, len(superseded))
+	for i := range superseded {
+		names = append(names, superseded[i].Name)
+	}
+	by := superseded[0].SupersededBy
+	return Event{
+		Timestamp: now,
+		ID:        fmt.Sprintf("ci-superseded:%s:%s", sha, fingerprint(superseded)),
+		Event:     CISuperseded,
+		Summary:   fmt.Sprintf("CI superseded by a newer run on %s: %s", shortSHA(by.SHA), strings.Join(names, ", ")),
+		Details: map[string]interface{}{
+			"names":         names,
+			"superseded_by": by.SHA,
+			"url":           by.URL,
+		},
+	}
 }
 
 func failedChecks(runs []checks.CheckRun) []checks.CheckRun {

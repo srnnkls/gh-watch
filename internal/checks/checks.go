@@ -23,6 +23,14 @@ type CheckRun struct {
 
 	StartedAt   time.Time
 	CompletedAt time.Time // for statuses, when the state last changed
+
+	SupersededBy Successor // for a cancelled check, the run that replaced its run; zero when none did
+}
+
+// Successor is a newer run, on another commit, of a cancelled run's workflow and branch.
+type Successor struct {
+	SHA string
+	URL string
 }
 
 // Outcome is the coarse state of a check, or of a set of checks.
@@ -38,6 +46,8 @@ const (
 	Passed Outcome = "passed"
 	// Failed means a check concluded with a failure, timeout, cancellation or startup failure.
 	Failed Outcome = "failed"
+	// Superseded means a check was cancelled and a newer run on another commit took its place.
+	Superseded Outcome = "superseded"
 )
 
 // Outcome classifies the check; only a successful completion counts as passed.
@@ -47,7 +57,12 @@ func (c CheckRun) Outcome() Outcome {
 		switch c.Conclusion {
 		case "SUCCESS", "NEUTRAL", "SKIPPED":
 			return Passed
-		case "FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE":
+		case "CANCELLED":
+			if c.SupersededBy != (Successor{}) {
+				return Superseded
+			}
+			return Failed
+		case "FAILURE", "TIMED_OUT", "STARTUP_FAILURE":
 			return Failed
 		default:
 			return Waiting
@@ -64,12 +79,12 @@ func (c CheckRun) IsFailed() bool {
 	return c.Outcome() == Failed
 }
 
-// Aggregate is failed once any check failed and passed only once all passed.
+// Aggregate is failed once any check failed, superseded once none runs and one was superseded, and passed only once all passed.
 func Aggregate(runs []CheckRun) Outcome {
 	if len(runs) == 0 {
 		return Running
 	}
-	var running, waiting bool
+	var running, waiting, superseded bool
 	for i := range runs {
 		switch runs[i].Outcome() {
 		case Failed:
@@ -78,12 +93,16 @@ func Aggregate(runs []CheckRun) Outcome {
 			running = true
 		case Waiting:
 			waiting = true
+		case Superseded:
+			superseded = true
 		case Passed:
 		}
 	}
 	switch {
 	case running:
 		return Running
+	case superseded:
+		return Superseded
 	case waiting:
 		return Waiting
 	default:
@@ -93,11 +112,12 @@ func Aggregate(runs []CheckRun) Outcome {
 
 // Summary holds aggregate CI check counts.
 type Summary struct {
-	Total   int
-	Passed  int
-	Failed  int
-	Pending int
-	Waiting int
+	Total      int
+	Passed     int
+	Failed     int
+	Pending    int
+	Waiting    int
+	Superseded int
 }
 
 // Summarize counts check states across a slice of CheckRuns.
@@ -111,6 +131,8 @@ func Summarize(runs []CheckRun) Summary {
 			s.Failed++
 		case Waiting:
 			s.Waiting++
+		case Superseded:
+			s.Superseded++
 		case Running:
 			s.Pending++
 		}
