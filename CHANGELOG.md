@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.7](https://github.com/srnnkls/gh-watch/compare/v0.7.6...v0.7.7) (2026-12-27)
+
+
+### Miscellaneous Tasks
+
+* take loqui 9a84025 ([#24](https://github.com/srnnkls/gh-watch/issues/24)) ([502cf1c](https://github.com/srnnkls/gh-watch/commit/502cf1c010addd91acca18ab86e1f8623d6b45d2))
+
 ## [0.7.6](https://github.com/srnnkls/gh-watch/compare/v0.7.5...v0.7.6) (2026-12-21)
 
 
