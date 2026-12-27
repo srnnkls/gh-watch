@@ -89,7 +89,7 @@ func Keeps(only []Match, e events.Event) bool {
 // HCSend returns a Send that types each message into the hc terminal to.
 func HCSend(to string) func(string) error {
 	return func(message string) error {
-		out, err := exec.Command("hc", "send", "--", to, message).CombinedOutput() //nolint:gosec // after --, hc reads the terminal and message as operands
+		out, err := exec.Command("hc", "send", "--", to, message).CombinedOutput() // after --, hc reads the terminal and message as operands
 		if err != nil {
 			return fmt.Errorf("hc send %s: %w: %s", to, err, strings.TrimSpace(string(out)))
 		}
