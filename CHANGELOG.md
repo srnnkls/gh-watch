@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.8](https://github.com/srnnkls/gh-watch/compare/v0.7.7...v0.7.8) (2026-12-27)
+
+
+### Bug Fixes
+
+* **hook:** give a background session its watch's command instead of starting it ([#23](https://github.com/srnnkls/gh-watch/issues/23)) ([d7c7e05](https://github.com/srnnkls/gh-watch/commit/d7c7e05c99aafbecad4cf6dc8d23f6529c0a8bb8))
+* report CI cancelled by a newer push as superseded, not failed ([#22](https://github.com/srnnkls/gh-watch/issues/22)) ([999374b](https://github.com/srnnkls/gh-watch/commit/999374b402b0b67efee667338ff07e086e3caaac))
+
 ## [0.7.7](https://github.com/srnnkls/gh-watch/compare/v0.7.6...v0.7.7) (2026-12-27)
 
 
