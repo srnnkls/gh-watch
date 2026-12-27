@@ -54,7 +54,7 @@ func GH(ctx context.Context, args []string) (io.Reader, func(), error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("locating gh: %w", err)
 	}
-	cmd := exec.CommandContext(ctx, path, args...) //nolint:gosec // runs the gh binary gh itself resolved, with arguments built by this package
+	cmd := exec.CommandContext(ctx, path, args...) // runs the gh binary gh itself resolved, with arguments built by this package
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, nil, fmt.Errorf("piping gh output: %w", err)

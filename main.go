@@ -507,7 +507,7 @@ func unsettled(err error) events.Event {
 
 // runIn runs name with args in dir and returns its trimmed stdout.
 func runIn(dir, name string, args ...string) (string, error) {
-	cmd := exec.Command(name, args...) //nolint:gosec // the hook runs git, gh and hc with arguments it built itself
+	cmd := exec.Command(name, args...) // the hook runs git, gh and hc with arguments it built itself
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
@@ -533,7 +533,7 @@ func short(sha string) string {
 // commitSubject is the first line of sha's message, from the local repository or else from GitHub; empty when neither has it.
 func commitSubject(client *ghapi.Client, owner, repo, sha string) string {
 	if hexSHA.MatchString(sha) {
-		if out, err := exec.Command("git", "log", "-1", "--format=%s", sha).Output(); err == nil { //nolint:gosec // sha is hex, so git cannot take it for an option
+		if out, err := exec.Command("git", "log", "-1", "--format=%s", sha).Output(); err == nil { // sha is hex, so git cannot take it for an option
 			return strings.TrimSpace(string(out))
 		}
 	}
@@ -703,7 +703,7 @@ func remotesContaining(sha string) []repository.Repository {
 	if !hexSHA.MatchString(sha) {
 		return nil
 	}
-	refs, err := exec.Command("git", "for-each-ref", "--contains="+sha, "--format=%(refname)", "refs/remotes/").Output() //nolint:gosec // sha is hex, so git cannot take it for an option
+	refs, err := exec.Command("git", "for-each-ref", "--contains="+sha, "--format=%(refname)", "refs/remotes/").Output() // sha is hex, so git cannot take it for an option
 	if err != nil {
 		return nil
 	}
