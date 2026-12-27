@@ -9,6 +9,7 @@ func TestExitCode(t *testing.T) {
 	}{
 		{CIFailed, 1},
 		{PRClosed, 1},
+		{CISuperseded, 4},
 		{CIAllPassed, 0},
 		{PRMerged, 0},
 		{CommentAdded, 0},

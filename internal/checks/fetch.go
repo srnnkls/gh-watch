@@ -3,6 +3,8 @@ package checks
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -41,11 +43,17 @@ type restStatus struct {
 }
 
 type restWorkflowRun struct {
-	ID           int64     `json:"id"`
-	Name         string    `json:"name"`
-	Path         string    `json:"path"`
-	Event        string    `json:"event"`
-	HeadBranch   string    `json:"head_branch"`
+	ID         int64  `json:"id"`
+	Name       string `json:"name"`
+	Path       string `json:"path"`
+	WorkflowID int64  `json:"workflow_id"`
+	RunNumber  int64  `json:"run_number"`
+	Event      string `json:"event"`
+	HeadBranch string `json:"head_branch"`
+	HeadSHA    string `json:"head_sha"`
+	HeadRepo   *struct {
+		ID int64 `json:"id"`
+	} `json:"head_repository"`
 	Status       string    `json:"status"`
 	Conclusion   *string   `json:"conclusion"`
 	CheckSuiteID int64     `json:"check_suite_id"`
@@ -61,16 +69,88 @@ type WorkflowRun struct {
 	Path         string // workflow file, e.g. .github/workflows/release.yml
 	Event        string // triggering event, e.g. push or release
 	HeadBranch   string // branch or tag the run was triggered for
+	HeadRepoID   int64  // repository of HeadBranch, a fork's for its pull requests
+	HeadSHA      string
+	WorkflowID   int64
+	Number       int64 // counts the workflow's runs
+	Conclusion   string
+	URL          string
 	CheckSuiteID int64
 }
 
-// Fetch returns the latest check run per name, the latest status per context, and workflow runs without check runs on sha.
-func (f Fetcher) Fetch(owner, repo, sha string) ([]CheckRun, error) {
-	runs, _, err := f.FetchWithWorkflows(owner, repo, sha)
-	return runs, err
+// replaces reports whether w is a newer run of old's workflow and branch that was not skipped.
+func (w *WorkflowRun) replaces(old *WorkflowRun) bool {
+	return w.WorkflowID == old.WorkflowID && w.HeadBranch == old.HeadBranch && w.HeadRepoID == old.HeadRepoID &&
+		w.Number > old.Number && w.Conclusion != "skipped"
 }
 
-// FetchWithWorkflows is Fetch that also returns every workflow run on sha.
+// Fetch returns the latest check run per name, the latest status per context, and workflow runs without check runs on sha.
+// Cancelled checks whose workflow ran again on the branch are left out when that run is on sha too, else marked SupersededBy it.
+func (f Fetcher) Fetch(owner, repo, sha string) ([]CheckRun, error) {
+	runs, workflows, err := f.FetchWithWorkflows(owner, repo, sha)
+	if err != nil {
+		return nil, err
+	}
+	return f.resolveCancelled(owner, repo, runs, workflows)
+}
+
+func (f Fetcher) resolveCancelled(owner, repo string, runs []CheckRun, workflows []WorkflowRun) ([]CheckRun, error) {
+	cancelled := make(map[int64]bool)
+	for i := range runs {
+		if runs[i].Conclusion == "CANCELLED" {
+			cancelled[runs[i].SuiteID] = true
+		}
+	}
+	repeated := make(map[int64]bool)
+	successors := make(map[int64]Successor)
+	for i := range workflows {
+		old := &workflows[i]
+		if !cancelled[old.CheckSuiteID] || old.HeadBranch == "" {
+			continue
+		}
+		if slices.ContainsFunc(workflows, func(w WorkflowRun) bool { return w.replaces(old) }) {
+			repeated[old.CheckSuiteID] = true
+			continue
+		}
+		successor, err := f.successor(owner, repo, old)
+		if err != nil {
+			return nil, err
+		}
+		successors[old.CheckSuiteID] = successor
+	}
+
+	resolved := make([]CheckRun, 0, len(runs))
+	for i := range runs {
+		c := runs[i]
+		if c.Conclusion == "CANCELLED" {
+			if repeated[c.SuiteID] {
+				continue
+			}
+			c.SupersededBy = successors[c.SuiteID]
+		}
+		resolved = append(resolved, c)
+	}
+	return resolved, nil
+}
+
+// successor is the newest run that replaces old, or zero when there is none.
+func (f Fetcher) successor(owner, repo string, old *WorkflowRun) (Successor, error) {
+	var page struct {
+		WorkflowRuns []restWorkflowRun `json:"workflow_runs"`
+	}
+	path := fmt.Sprintf("repos/%s/%s/actions/workflows/%d/runs?branch=%s&per_page=30", owner, repo, old.WorkflowID, url.QueryEscape(old.HeadBranch))
+	if err := f.API.Get(path, &page); err != nil {
+		return Successor{}, fmt.Errorf("listing newer workflow runs: %w", err)
+	}
+	for i := range page.WorkflowRuns {
+		if w := page.WorkflowRuns[i].toWorkflowRun(); w.replaces(old) {
+			return Successor{SHA: w.HeadSHA, URL: w.URL}, nil
+		}
+	}
+	return Successor{}, nil
+}
+
+// FetchWithWorkflows returns the checks on sha as GitHub reports them, and every workflow run on sha.
 func (f Fetcher) FetchWithWorkflows(owner, repo, sha string) ([]CheckRun, []WorkflowRun, error) {
 	var (
 		runs      []CheckRun
@@ -120,7 +200,7 @@ func (f Fetcher) FetchWithWorkflows(owner, repo, sha string) ([]CheckRun, []Work
 		}
 		for i := range page.WorkflowRuns {
 			w := &page.WorkflowRuns[i]
-			workflows = append(workflows, WorkflowRun{ID: w.ID, Name: w.Name, Path: w.Path, Event: w.Event, HeadBranch: w.HeadBranch, CheckSuiteID: w.CheckSuiteID})
+			workflows = append(workflows, w.toWorkflowRun())
 			if c, ok := w.toCheckRun(); ok && !suites[w.CheckSuiteID] {
 				runs = append(runs, c)
 			}
@@ -131,6 +211,20 @@ func (f Fetcher) FetchWithWorkflows(owner, repo, sha string) ([]CheckRun, []Work
 	}
 
 	return runs, workflows, nil
+}
+
+func (w *restWorkflowRun) toWorkflowRun() WorkflowRun {
+	run := WorkflowRun{
+		ID: w.ID, Name: w.Name, Path: w.Path, Event: w.Event, HeadBranch: w.HeadBranch, HeadSHA: w.HeadSHA,
+		WorkflowID: w.WorkflowID, Number: w.RunNumber, URL: w.HTMLURL, CheckSuiteID: w.CheckSuiteID,
+	}
+	if w.HeadRepo != nil {
+		run.HeadRepoID = w.HeadRepo.ID
+	}
+	if w.Conclusion != nil {
+		run.Conclusion = *w.Conclusion
+	}
+	return run
 }
 
 // toCheckRun covers a workflow run that has no jobs: queued, awaiting approval, or failed to start.

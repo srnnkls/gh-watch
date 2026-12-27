@@ -1,7 +1,11 @@
 // Package events turns successive snapshots of a watched resource into state-change events.
 package events
 
-import "time"
+import (
+	"time"
+
+	"github.com/justincampbell/gh-watch/internal/checks"
+)
 
 // EventType identifies the kind of state change detected.
 type EventType string
@@ -12,6 +16,7 @@ const (
 	InitialState            EventType = "initial-state"
 	CIAllPassed             EventType = "ci-passed"
 	CIFailed                EventType = "ci-failed"
+	CISuperseded            EventType = "ci-superseded"
 	Check                   EventType = "check"
 	ChecksSettled           EventType = "checks-settled"
 	ReviewSubmitted         EventType = "review-submitted"
@@ -57,14 +62,19 @@ type Event struct {
 	Details map[string]interface{} `json:"details"`
 }
 
-// ExitCode is the exit code when e ends a watch: 1 for outcomes that did not end well, else 0.
+// ExitCode is the exit code when e ends a watch: 1 for outcomes that did not end well, 4 for superseded CI, else 0.
 func ExitCode(e Event) int {
-	switch e.Event { //nolint:exhaustive // only failure events set a non-zero exit code; every other event exits 0
+	switch e.Event { //nolint:exhaustive // only these events set a non-zero exit code; every other event exits 0
 	case CIFailed, PRClosed, ReleaseBuildFailed, ReleaseIncomplete:
 		return 1
+	case CISuperseded:
+		return 4
 	case ChecksSettled:
-		if e.Details["outcome"] == "failed" {
+		switch e.Details["outcome"] {
+		case string(checks.Failed):
 			return 1
+		case string(checks.Superseded):
+			return 4
 		}
 	}
 	return 0

@@ -217,7 +217,7 @@ func main() {
 			cfg.Since = sinceFunc(sinceTime, (*commit.State).Before)
 			v := view{
 				element:  output.Element{Resource: []output.Attr{{Key: "repo", Value: owner + "/" + repoName}, {Key: "sha", Value: short(sha)}}},
-				verdicts: []events.EventType{events.CIAllPassed, events.CIFailed},
+				verdicts: []events.EventType{events.CIAllPassed, events.CIFailed, events.CISuperseded},
 			}
 			if opts.format == "element" {
 				title := strings.TrimSpace("CI for " + short(sha) + " " + commitSubject(client, owner, repoName, sha))
@@ -549,7 +549,7 @@ func commitSubject(client *ghapi.Client, owner, repo, sha string) string {
 	return subject
 }
 
-// commitWatch polls the checks of sha and ends once they all passed (exit 0) or one failed (exit 1).
+// commitWatch polls the checks of sha and ends once they all passed (exit 0), one failed (exit 1) or they were superseded (exit 4).
 func commitWatch(fetcher commit.Fetcher, env events.Env, owner, repo, sha string) poller.Config[commit.State] {
 	return poller.Config[commit.State]{
 		Fetch: func() (*commit.State, error) {
@@ -560,8 +560,8 @@ func commitWatch(fetcher commit.Fetcher, env events.Env, owner, repo, sha string
 		},
 		Describe: func(s *commit.State) string {
 			sum := checks.Summarize(s.CheckRuns)
-			return fmt.Sprintf("%s/%s@%s: %d checks %s (%d passed, %d failed, %d pending, %d waiting)",
-				owner, repo, s.SHA, sum.Total, checks.Aggregate(s.CheckRuns), sum.Passed, sum.Failed, sum.Pending, sum.Waiting)
+			return fmt.Sprintf("%s/%s@%s: %d checks %s (%d passed, %d failed, %d pending, %d waiting, %d superseded)",
+				owner, repo, s.SHA, sum.Total, checks.Aggregate(s.CheckRuns), sum.Passed, sum.Failed, sum.Pending, sum.Waiting, sum.Superseded)
 		},
 		Terminal: func(s *commit.State) (poller.Verdict, bool) {
 			switch checks.Aggregate(s.CheckRuns) {
@@ -569,6 +569,8 @@ func commitWatch(fetcher commit.Fetcher, env events.Env, owner, repo, sha string
 				return poller.Verdict{Code: poller.ExitFailure}, true
 			case checks.Passed:
 				return poller.Verdict{Code: poller.ExitOK}, true
+			case checks.Superseded:
+				return poller.Verdict{Code: poller.ExitSuperseded}, true
 			case checks.Running, checks.Waiting:
 			}
 			return poller.Verdict{}, false

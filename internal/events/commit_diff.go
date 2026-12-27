@@ -42,6 +42,8 @@ func commitInitialStateEvent(state *commit.State, now time.Time) Event {
 		summary = fmt.Sprintf("Commit %s: CI %d/%d passed, %d pending", shortSHA, s.Passed, s.Total, s.Pending)
 	case s.Failed > 0:
 		summary = fmt.Sprintf("Commit %s: CI %d/%d passed, %d failed", shortSHA, s.Passed, s.Total, s.Failed)
+	case s.Superseded > 0:
+		summary = fmt.Sprintf("Commit %s: CI %d/%d passed, %d superseded", shortSHA, s.Passed, s.Total, s.Superseded)
 	case s.Waiting > 0:
 		summary = fmt.Sprintf("Commit %s: CI %d/%d passed, %d waiting", shortSHA, s.Passed, s.Total, s.Waiting)
 	default:
@@ -54,12 +56,13 @@ func commitInitialStateEvent(state *commit.State, now time.Time) Event {
 		Event:     InitialState,
 		Summary:   summary,
 		Details: map[string]interface{}{
-			"sha":     state.SHA,
-			"checks":  s.Total,
-			"passed":  s.Passed,
-			"failed":  s.Failed,
-			"pending": s.Pending,
-			"waiting": s.Waiting,
+			"sha":        state.SHA,
+			"checks":     s.Total,
+			"passed":     s.Passed,
+			"failed":     s.Failed,
+			"pending":    s.Pending,
+			"waiting":    s.Waiting,
+			"superseded": s.Superseded,
 		},
 	}
 }

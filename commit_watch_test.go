@@ -47,8 +47,9 @@ const (
 
 // fakeGitHub serves the stages in order, one per poll, revalidating with content-hash ETags like GitHub.
 type fakeGitHub struct {
-	t      *testing.T
-	stages []ciStage
+	t          *testing.T
+	stages     []ciStage
+	branchRuns string // the runs of workflow 7 on main
 
 	mu       sync.Mutex
 	poll     int
@@ -78,7 +79,9 @@ func (g *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			g.t.Errorf("unexpected workflow run query %q", r.URL.RawQuery)
 		}
 		body = stage.workflowRuns
-		g.poll++ // the last request of a poll
+		g.poll++ // the last request of a poll whose runs were not cancelled
+	case "actions/workflows/7/runs":
+		body = g.branchRuns
 	default:
 		g.t.Errorf("unexpected request %s", r.URL)
 		http.NotFound(w, r)
@@ -100,7 +103,13 @@ func (g *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // runCommitWatch watches the commit through a fake GitHub serving stages, returning the exit code and emitted events.
 func runCommitWatch(t *testing.T, stages ...ciStage) (int, []events.Event, *fakeGitHub) {
 	t.Helper()
-	gh := &fakeGitHub{t: t, stages: stages, served: map[string]int{}, notMod: map[string]int{}}
+	return runCommitWatchOnBranch(t, noWorkflowRuns, stages...)
+}
+
+// runCommitWatchOnBranch is runCommitWatch with branchRuns as the runs of the commit's workflow on its branch.
+func runCommitWatchOnBranch(t *testing.T, branchRuns string, stages ...ciStage) (int, []events.Event, *fakeGitHub) {
+	t.Helper()
+	gh := &fakeGitHub{t: t, stages: stages, branchRuns: branchRuns, served: map[string]int{}, notMod: map[string]int{}}
 	srv := httptest.NewServer(gh)
 	t.Cleanup(srv.Close)
 
@@ -173,6 +182,35 @@ func TestCommitWatchReportsRunAppearingAfterEmptyStart(t *testing.T) {
 	)
 	if code != poller.ExitFailure || !hasEvent(emitted, events.CIFailed) {
 		t.Errorf("expected ci-failed and exit %d, got exit %d with %v", poller.ExitFailure, code, eventTypes(emitted))
+	}
+}
+
+func TestCommitWatchTellsSupersededFromCancelled(t *testing.T) {
+	const (
+		cancelledCheckRuns = `{"total_count":2,"check_runs":[
+			{"id":1,"name":"gate (ubuntu-latest)","status":"completed","conclusion":"success","app":{"slug":"github-actions"},"check_suite":{"id":9}},
+			{"id":2,"name":"gate (mini)","status":"completed","conclusion":"cancelled","app":{"slug":"github-actions"},"check_suite":{"id":9}}]}`
+		cancelledRun = `{"id":10,"name":"ci","workflow_id":7,"run_number":162,"head_branch":"main","head_sha":"` + watchedSHA + `","status":"completed","conclusion":"cancelled","check_suite_id":9}`
+		newerRun     = `{"id":12,"name":"ci","workflow_id":7,"run_number":164,"head_branch":"main","head_sha":"3581cd3","status":"queued","check_suite_id":11}`
+	)
+	tests := []struct {
+		name, branchRuns string
+		code             int
+		verdict          events.EventType
+	}{
+		{"replaced by a newer run", `{"workflow_runs":[` + newerRun + `,` + cancelledRun + `]}`, poller.ExitSuperseded, events.CISuperseded},
+		{"nothing after it", `{"workflow_runs":[` + cancelledRun + `]}`, poller.ExitFailure, events.CIFailed},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, emitted, _ := runCommitWatchOnBranch(t, tt.branchRuns,
+				ciStage{runningCheckRuns, noStatuses, inProgressCI},
+				ciStage{cancelledCheckRuns, noStatuses, `{"workflow_runs":[` + cancelledRun + `]}`},
+			)
+			if code != tt.code || !hasEvent(emitted, tt.verdict) {
+				t.Errorf("exit %d with %v, want exit %d with %s", code, eventTypes(emitted), tt.code, tt.verdict)
+			}
+		})
 	}
 }
 

@@ -127,8 +127,9 @@ func (f *Fetcher) Fetch(owner, repo string) (*State, error) {
 		return nil, fmt.Errorf("querying release builds: %w", err)
 	}
 	suites := make(map[int64]bool)
-	for _, w := range workflows {
-		if f.isReleaseWorkflow(w, tag) {
+	for i := range workflows {
+		w := &workflows[i]
+		if f.isReleaseWorkflow(*w, tag) {
 			suites[w.CheckSuiteID] = true
 			if !slices.Contains(state.Workflows, w.Name) {
 				state.Workflows = append(state.Workflows, w.Name)
