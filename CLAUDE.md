@@ -15,7 +15,7 @@ A `gh` CLI extension that watches GitHub resources for state changes. See README
 - `internal/poller/` — Generic poller using Go generics (`Config[S any]`). Pluggable strategy interface (currently `FixedStrategy`). Wraps `Fetch` in `cenkalti/backoff/v5` to retry transient errors (default 30min budget per poll, so a watch outlives a GitHub incident).
 - `internal/retry/` — Classifies API errors as transient (`IsTransient`): GitHub 5xx/429, secondary rate limits (403 + `Retry-After`, surfaced via `RetryAfter`), GraphQL `INTERNAL` errors returned with HTTP 200, network errors, timeouts, and malformed bodies.
 - `internal/output/` — Writes events as JSON lines or `<gh-watch>` elements (`Element`), filtered by `--only`, to stdout and, with `--send`, to an hc terminal.
-- `internal/hook/` — `gh watch hook`: reads an agent's PostToolUse event and starts CI, PR and release watches in background hc terminals, deduplicated by hc labels.
+- `internal/hook/` — `gh watch hook`: reads an agent's PostToolUse event and starts CI, PR and release watches in background hc terminals, deduplicated by hc labels. A Claude Code background session (`CLAUDE_JOB_DIR`) is told the commands to run instead.
 - `plugin/` — Claude Code plugin: provides skills for monitoring PRs, commits, branches, tags, and releases.
 
 ## Key design decisions
