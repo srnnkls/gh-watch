@@ -232,7 +232,7 @@ gh watch release --commit "$(gh pr view 12 --json mergeCommit --jq .mergeCommit.
 
 ## Output Format
 
-Each event is printed as a single line of JSON to **stdout**:
+Each event is printed as a single line of JSON to stdout:
 
 ```json
 {
@@ -343,7 +343,7 @@ Transient GitHub failures are retried automatically with jittered exponential ba
 - Network errors, DNS failures, and request timeouts
 - Truncated or non-JSON response bodies
 
-Retries and recovery are logged to **stderr** so the JSON event stream on stdout stays clean. When the retry budget runs out, the watch exits 3. Everything else — 401, 404, genuine 403 permission errors, invalid arguments — exits 2 immediately.
+Retries and recovery are logged to stderr so the JSON event stream on stdout stays clean. When the retry budget runs out, the watch exits 3. Everything else — 401, 404, genuine 403 permission errors, invalid arguments — exits 2 immediately.
 
 ## Development
 
