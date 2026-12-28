@@ -156,6 +156,43 @@
     },
     created = true,
   },
+  ".satz/lint/agents.md" = {
+    registries = {
+      satz = {
+        registry = "loqui",
+        commit = "003becd662f1c7e7a78886002478942f189cfec9",
+      },
+    },
+    text = {
+      hash = "359c954c3032bf4884928cf550c939dcf75d6a991f312f9d9acbe47e3a670fcf",
+      origin = "satz/satz.outputs.\".satz/lint/agents.md\"",
+      source = 'registry,
+    },
+  },
+  "henia.toml" = {
+    record = {
+      scheme = 'meros-1,
+      entries = {
+        "lint.disable[=\"duplicate-content\"]" = { owned = "d91c76dde25744b7338d9e5aef5466426c6c440d4437700cb9101a529927a9b6" },
+        "lint.disable[=\"duplicate-heading\"]" = { owned = "279fd28c3227d8512c460128478f40f80c1743504a8d4a12487479677efbb1b1" },
+      },
+      containers = [
+        "lint",
+        "lint.disable",
+      ],
+    },
+    origins = {
+      "lint.disable[=\"duplicate-content\"]" = "henia/henia.outputs.\"henia.toml\".lint.disable",
+      "lint.disable[=\"duplicate-heading\"]" = "henia/henia.outputs.\"henia.toml\".lint.disable",
+    },
+    registries = {
+      henia = {
+        registry = "loqui",
+        commit = "003becd662f1c7e7a78886002478942f189cfec9",
+      },
+    },
+    created = true,
+  },
   "hk.pkl" = {
     registries = {
       hk = {
@@ -164,9 +201,9 @@
       },
     },
     text = {
-      hash = "e82a230ab2b7ae40470eb921b7ac50c6d04958335e2f2f1f459e895a909e22b1",
+      hash = "81dc65dd0ab061e5c2780f5c27515579d14c1241088f8dd86a4a7eb56d3b4cf2",
       origin = "hk/hk.outputs.\"hk.pkl\"",
-      source = 'registry,
+      source = 'project,
     },
   },
   "mise.toml" = {
@@ -183,6 +220,8 @@
         "tasks.test.depends[=\"test:*\"]" = { owned = "7f99be9a0fcfe66dd13d5880341407a252bb8192c9b33ffc1434cec9839843c6" },
         "tasks.test.description" = { owned = "b92e650084b966e3007af37522cd4e76db61b293264ce28ddf0feeaf2911f89f" },
         "tools.\"github:noirbizarre/gh-settings\"" = { owned = "a09e2d94133d00d7d72ce4dcb988afb0adf5e34fc0dd8068f9fd582899d63034" },
+        "tools.\"github:srnnkls/henia\"" = { owned = "f63712a18d0f00fca4b6476f06cee09b64ba4c3fe4001b921c64e5d8f787b40c" },
+        "tools.\"github:srnnkls/satz\"" = { owned = "beb7795768ce14d3408406b11381cb9cea141cbd1f9c49b5ef99b4747fb0d5f9" },
         "tools.arbitre" = { owned = "536c8d78e8a0acbef96c0881c0b313c1dc7090176417df5982b2c7c82423ca16" },
         "tools.go" = { owned = "e916da012c0d06ea7ed518daa80d7a516194ff446a32200aede1fec46eebccd2" },
         "tools.golangci-lint" = { owned = "ddd8b6a6967273a58e756f9e396a8bc26446016ad099dc24b7ecb01bc9ed021b" },
@@ -213,6 +252,8 @@
       "tasks.test.depends[=\"test:*\"]" = "mise/mise.tasks.test.depends",
       "tasks.test.description" = "mise/mise.tasks.test.description",
       "tools.\"github:noirbizarre/gh-settings\"" = "gh-settings/gh-settings.mise.tools.\"github:noirbizarre/gh-settings\"",
+      "tools.\"github:srnnkls/henia\"" = "henia/henia.outputs.\"mise.toml\".tools.\"github:srnnkls/henia\"",
+      "tools.\"github:srnnkls/satz\"" = "satz/satz.outputs.\"mise.toml\".tools.\"github:srnnkls/satz\"",
       "tools.arbitre" = "mise/mise.tools.arbitre",
       "tools.go" = "mise/mise.tools.go",
       "tools.golangci-lint" = "mise/mise.tools.golangci-lint",
@@ -226,11 +267,19 @@
         registry = "loqui",
         commit = "003becd662f1c7e7a78886002478942f189cfec9",
       },
+      henia = {
+        registry = "loqui",
+        commit = "003becd662f1c7e7a78886002478942f189cfec9",
+      },
       hk = {
         registry = "loqui",
         commit = "003becd662f1c7e7a78886002478942f189cfec9",
       },
       mise = {
+        registry = "loqui",
+        commit = "003becd662f1c7e7a78886002478942f189cfec9",
+      },
+      satz = {
         registry = "loqui",
         commit = "003becd662f1c7e7a78886002478942f189cfec9",
       },
@@ -266,6 +315,48 @@
         registry = "loqui",
         commit = "003becd662f1c7e7a78886002478942f189cfec9",
       },
+    },
+    created = true,
+  },
+  "satz.toml" = {
+    record = {
+      scheme = 'meros-1,
+      entries = {
+        "lint.config.duplicate-content.min-words" = { owned = "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d" },
+        "lint.config.over-budget.max-page.\".md\"" = { owned = "284b7e6d788f363f910f7beb1910473e23ce9d6c871f1ce0f31f22a982d48ad4" },
+        "lint.config.over-budget.max-page.\"plugin/skills/watch-pr/SKILL.md\"" = { owned = "bdc5d8a48c23897906b09a9a3680bd2e9c8b3121edbda36f949800f0959c8d55" },
+        "lint.config.over-budget.max-page.\"plugin/skills/watch-release/SKILL.md\"" = { owned = "64d095f2fecfdeb907dae5403b10966c4ae755b7598aa078cb932e345bd0b5d0" },
+        "lint.enable[=\"bold-emphasis\"]" = { owned = "24676b782b5022a39a285ab74daf159f4eb209562d694bf8cf1e5b99eef0fe95" },
+        "lint.enable[=\"bold-run-in-head\"]" = { owned = "140d584ee063871c2116eaef576448815f20dff55bbe0f4c0ea983f1928e930c" },
+        "lint.enable[=\"caps-emphasis\"]" = { owned = "08377aefcf17bd20bfde07038d4c1caa82b0fcf74bac6eb2bb207a19068d6c3a" },
+      },
+      containers = [
+        "lint",
+        "lint.config",
+        "lint.config.duplicate-content",
+        "lint.config.over-budget",
+        "lint.config.over-budget.max-page",
+        "lint.enable",
+      ],
+    },
+    origins = {
+      "lint.config.duplicate-content.min-words" = "satz/satz.outputs.\"satz.toml\".lint.config.duplicate-content.min-words",
+      "lint.config.over-budget.max-page.\".md\"" = "satz/satz.outputs.\"satz.toml\".lint.config.over-budget.max-page.\".md\"",
+      "lint.config.over-budget.max-page.\"plugin/skills/watch-pr/SKILL.md\"" = "satz/satz.outputs.\"satz.toml\".lint.config.over-budget.max-page.\"plugin/skills/watch-pr/SKILL.md\"",
+      "lint.config.over-budget.max-page.\"plugin/skills/watch-release/SKILL.md\"" = "satz/satz.outputs.\"satz.toml\".lint.config.over-budget.max-page.\"plugin/skills/watch-release/SKILL.md\"",
+      "lint.enable[=\"bold-emphasis\"]" = "satz/satz.outputs.\"satz.toml\".lint.enable",
+      "lint.enable[=\"bold-run-in-head\"]" = "satz/satz.outputs.\"satz.toml\".lint.enable",
+      "lint.enable[=\"caps-emphasis\"]" = "satz/satz.outputs.\"satz.toml\".lint.enable",
+    },
+    registries = {
+      satz = {
+        registry = "loqui",
+        commit = "003becd662f1c7e7a78886002478942f189cfec9",
+      },
+    },
+    sources = {
+      "lint.config.over-budget.max-page.\"plugin/skills/watch-pr/SKILL.md\"" = 'project,
+      "lint.config.over-budget.max-page.\"plugin/skills/watch-release/SKILL.md\"" = 'project,
     },
     created = true,
   },
