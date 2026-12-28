@@ -14,7 +14,7 @@ jobs:
       - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           cache: "${{ runner.environment == 'github-hosted' }}"
-      - run: "MISE_LOCKED=0 mise use -g github:srnnkls/gens@0.4.7"
+      - run: "MISE_LOCKED=0 mise use -g github:srnnkls/gens@0.5.1"
       - run: "hk check --all"
     strategy:
       fail-fast: false

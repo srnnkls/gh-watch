@@ -12,7 +12,7 @@ description = "Run every test suite"
 
 [tasks."test:go"]
 description = "Run the Go module's tests"
-run = "go test ./..."
+run = "go test -race ./..."
 
 [tools]
 golangci-lint = "2.15.0"
