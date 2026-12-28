@@ -6,7 +6,7 @@ argument-hint: "<sha-or-url>"
 
 # Watch a Commit
 
-Monitor a commit's CI checks for state changes using the `gh watch` CLI extension. It polls GitHub and emits one JSON event per line to stdout, which makes it a natural fit for the **Monitor tool** — each event arrives in the conversation as a notification. Exits after the first `ci-failed` (as soon as any check fails, without waiting for the rest), after `ci-passed` (every check completed successfully), or after `ci-superseded` (a newer push cancelled the run).
+Monitor a commit's CI checks for state changes using the `gh watch` CLI extension. It polls GitHub and emits one JSON event per line to stdout, which makes it a natural fit for the Monitor tool — each event arrives in the conversation as a notification. Exits after the first `ci-failed` (as soon as any check fails, without waiting for the rest), after `ci-passed` (every check completed successfully), or after `ci-superseded` (a newer push cancelled the run).
 
 ## Prerequisites
 
@@ -24,24 +24,24 @@ gh extension install justincampbell/gh-watch
 
 ## Usage
 
-Run with the **Monitor tool** (not `Bash` with `run_in_background`). The first notification is the `initial-state` snapshot, followed by `check` and `checks-settled` progress events and finally the terminal `ci-passed`, `ci-failed` or `ci-superseded`, after which gh-watch exits. If the commit already has a verdict, it follows `initial-state` right away.
+Run with the Monitor tool (not `Bash` with `run_in_background`). The first notification is the `initial-state` snapshot, followed by `check` and `checks-settled` progress events and finally the terminal `ci-passed`, `ci-failed` or `ci-superseded`, after which gh-watch exits. If the commit already has a verdict, it follows `initial-state` right away.
 
-**Watch a commit by SHA (current repo):**
+Watch a commit by SHA (current repo):
 
 - `command`: `gh watch commit $ARGUMENTS`
 - `description`: `Commit $ARGUMENTS CI status`
 - `persistent`: `false`
 - `timeout_ms`: `1800000` (30 min — raise for slow CI)
 
-**Watch a commit by GitHub URL:**
+Watch a commit by GitHub URL:
 
 - `command`: `gh watch commit https://github.com/owner/repo/commit/abc1234`
 
-**Watch a commit in another repo, giving up after 30 minutes:**
+Watch a commit in another repo, giving up after 30 minutes:
 
 - `command`: `gh watch commit $ARGUMENTS -R owner/repo --timeout 30m`
 
-**Also report what happened in the last two hours** (checks that started or completed since):
+Also report what happened in the last two hours (checks that started or completed since):
 
 - `command`: `gh watch commit $ARGUMENTS --since 2h`
 
@@ -89,7 +89,7 @@ Common flags:
 
 ## Output format
 
-One JSON object per line on stdout. The **first line is always `initial-state`** — a snapshot of the commit's CI at the moment watching began:
+One JSON object per line on stdout. The first line is always `initial-state` — a snapshot of the commit's CI at the moment watching began:
 
 ```json
 {"timestamp":"...","event":"initial-state","summary":"Commit abc1234: CI 3/5 passed, 2 pending","details":{"sha":"abc1234...","checks":5,"passed":3,"failed":0,"pending":2,"waiting":0,"superseded":0}}
@@ -111,6 +111,6 @@ Every event carries an `id` that is stable across runs and restarts, so the same
 
 ## Interpreting the output
 
-**The first notification is always `initial-state`.** Report it to the user immediately — don't just say "watching in background." Tell them how many checks passed/pending/failed.
+The first notification is always `initial-state`. Report it to the user immediately — don't just say "watching in background." Tell them how many checks passed/pending/failed.
 
 A verdict already reached arrives right after `initial-state`, and the watch exits on its own: act on `ci-passed`, or investigate `ci-failed` starting from the `step` and `excerpt` of each failure. `ci-superseded` is neither: there is nothing to fix, and the commit in `superseded_by` is the one whose CI counts.

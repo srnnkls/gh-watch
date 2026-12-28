@@ -6,12 +6,12 @@ argument-hint: "[--match <glob>] [--contains <sha>]"
 
 # Watch Tags
 
-Monitor a repository's tags using the `gh watch` CLI extension. It polls GitHub and emits one JSON event per line to stdout when a new tag appears, which makes it a natural fit for the **Monitor tool** — each event arrives in the conversation as a notification.
+Monitor a repository's tags using the `gh watch` CLI extension. It polls GitHub and emits one JSON event per line to stdout when a new tag appears, which makes it a natural fit for the Monitor tool — each event arrives in the conversation as a notification.
 
 Two modes:
 
-- **All new tags** — `--match '<glob>'` filters tag names (e.g. `v*`). Every new matching tag is reported.
-- **Tags containing a commit** — `--contains <sha>` reports only tags whose commit includes `<sha>` in its history. This answers *"which release includes my merged commit?"* If such a tag already exists when watching starts, it is reported immediately with `"preexisting": true`.
+- All new tags: `--match '<glob>'` filters tag names (e.g. `v*`). Every new matching tag is reported.
+- Tags containing a commit: `--contains <sha>` reports only tags whose commit includes `<sha>` in its history. This answers *"which release includes my merged commit?"* If such a tag already exists when watching starts, it is reported immediately with `"preexisting": true`.
 
 ## Prerequisites
 
@@ -29,16 +29,16 @@ gh extension install justincampbell/gh-watch
 
 ## Usage
 
-Run with the **Monitor tool** (not `Bash` with `run_in_background`). The first notification is the `initial-state` snapshot; subsequent notifications are `tag-created` events.
+Run with the Monitor tool (not `Bash` with `run_in_background`). The first notification is the `initial-state` snapshot; subsequent notifications are `tag-created` events.
 
-**Wait for the release tag that includes a merged commit, then exit:**
+Wait for the release tag that includes a merged commit, then exit:
 
 - `command`: `gh watch tag --match 'v*' --contains <sha> --exit-on tag-created`
 - `description`: `Release tag containing <short-sha>`
 - `persistent`: `false`
 - `timeout_ms`: `7200000` (2 hours — raise/lower based on how long releases take)
 
-**Watch for every new release tag for the rest of the session:**
+Watch for every new release tag for the rest of the session:
 
 - `command`: `gh watch tag --match 'v*'`
 - `description`: `New v* tags`
@@ -93,7 +93,7 @@ Common flags:
 
 ## Output format
 
-One JSON object per line on stdout. The **first line is always `initial-state`** — a snapshot of the matching tags at the moment watching began:
+One JSON object per line on stdout. The first line is always `initial-state` — a snapshot of the matching tags at the moment watching began:
 
 ```json
 {"timestamp":"...","event":"initial-state","summary":"3 tags matching v* (latest: v1.2.0)","details":{"tag_count":3,"match":"v*","latest_tag":"v1.2.0","latest_sha":"abc1234..."}}
@@ -113,6 +113,6 @@ In `--contains` mode, a tag that already includes the target commit at watch sta
 
 ## Interpreting the output
 
-**The first notification is always `initial-state`.** Report it to the user immediately — how many matching tags exist and the latest one. Don't just say "watching in background."
+The first notification is always `initial-state`. Report it to the user immediately — how many matching tags exist and the latest one. Don't just say "watching in background."
 
-**Subsequent `tag-created` notifications** carry the tag name, its commit SHA, and the commit message — surface each one. In `--contains` mode, a `tag-created` means *the commit shipped in that tag*; note whether it was `preexisting` (already released before watching) or newly created during the watch.
+Subsequent `tag-created` notifications carry the tag name, its commit SHA, and the commit message — surface each one. In `--contains` mode, a `tag-created` means *the commit shipped in that tag*; note whether it was `preexisting` (already released before watching) or newly created during the watch.

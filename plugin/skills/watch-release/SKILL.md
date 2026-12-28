@@ -6,13 +6,13 @@ argument-hint: "[<tag>] [--commit <sha>] [--latest-after <duration-or-time>]"
 
 # Watch a Release
 
-Monitor a release until it is ready using the `gh watch` CLI extension. It polls GitHub and emits one JSON event per line to stdout, which makes it a natural fit for the **Monitor tool** — each event arrives in the conversation as a notification. Exits 0 on `release-ready` (published, release builds passed, assets uploaded), 1 on `release-build-failed` (as soon as a release build fails) or `release-incomplete` (builds passed but assets still missing after `--asset-grace`).
+Monitor a release until it is ready using the `gh watch` CLI extension. It polls GitHub and emits one JSON event per line to stdout, which makes it a natural fit for the Monitor tool — each event arrives in the conversation as a notification. Exits 0 on `release-ready` (published, release builds passed, assets uploaded), 1 on `release-build-failed` (as soon as a release build fails) or `release-incomplete` (builds passed but assets still missing after `--asset-grace`).
 
 Three ways to name the release:
 
-- **By tag** — `gh watch release v1.2.0`. The tag and release may appear later; a draft is followed until published.
-- **By commit** — `--commit <sha>` watches the release whose tag points at the commit (annotated tags peeled). The tag may not exist yet: release-please tags the release PR's merge commit only after the merge, so the watch waits for it.
-- **By time** — `--latest-after <duration-or-time>` watches the newest release created after then.
+- By tag: `gh watch release v1.2.0`. The tag and release may appear later; a draft is followed until published.
+- By commit: `--commit <sha>` watches the release whose tag points at the commit (annotated tags peeled). The tag may not exist yet: release-please tags the release PR's merge commit only after the merge, so the watch waits for it.
+- By time: `--latest-after <duration-or-time>` watches the newest release created after then.
 
 Readiness counts only the runs of the release workflows on the tagged commit (runs for a `release` event, for the tag itself, or of workflows named like `release`/`release-please`), not the regular CI that ran on the commit before it was released. `--workflow` names the release workflows explicitly.
 
@@ -32,24 +32,24 @@ gh extension install justincampbell/gh-watch
 
 ## Usage
 
-Run with the **Monitor tool** (not `Bash` with `run_in_background`). The first notification is the `initial-state` snapshot, followed by `release-created`, `release-published`, `asset-uploaded` and `check` progress events and finally the terminal `release-ready`, `release-build-failed` or `release-incomplete`, after which gh-watch exits. A verdict already reached follows `initial-state` right away.
+Run with the Monitor tool (not `Bash` with `run_in_background`). The first notification is the `initial-state` snapshot, followed by `release-created`, `release-published`, `asset-uploaded` and `check` progress events and finally the terminal `release-ready`, `release-build-failed` or `release-incomplete`, after which gh-watch exits. A verdict already reached follows `initial-state` right away.
 
-**Watch a release by tag:**
+Watch a release by tag:
 
 - `command`: `gh watch release $ARGUMENTS`
 - `description`: `Release $ARGUMENTS readiness`
 - `persistent`: `false`
 - `timeout_ms`: `3600000` (1 hour — raise for slow release builds)
 
-**Watch the release cut from a merged release PR:**
+Watch the release cut from a merged release PR:
 
 - `command`: `gh watch release --commit <merge-sha> --timeout 1h`
 
-**Require specific assets:**
+Require specific assets:
 
 - `command`: `gh watch release v1.2.0 --expect 'linux-*' --expect 'darwin-*'`
 
-**Watch the next release in another repo:**
+Watch the next release in another repo:
 
 - `command`: `gh watch release --latest-after 10m -R owner/repo --timeout 1h`
 
@@ -103,7 +103,7 @@ Common flags:
 
 ## Output format
 
-One JSON object per line on stdout. The **first line is always `initial-state`**:
+One JSON object per line on stdout. The first line is always `initial-state`:
 
 ```json
 {"timestamp":"...","id":"initial-state:release:v0.5.1:...","event":"initial-state","summary":"Release v0.5.1: published, 12 assets; release builds 2/2 passed","details":{"tag":"v0.5.1","release_id":476521760,"sha":"c36dac6...","workflows":["release-please"],"assets":12,"checks":2,"passed":2,"failed":0,"pending":0,"waiting":0,"outcome":"ready"}}
@@ -122,6 +122,6 @@ Every event carries an `id` that is stable across runs and restarts, so the same
 
 ## Interpreting the output
 
-**The first notification is always `initial-state`.** Report it to the user immediately — whether the release exists, is a draft or published, how many assets it has and how its release builds stand. Don't just say "watching in background."
+The first notification is always `initial-state`. Report it to the user immediately — whether the release exists, is a draft or published, how many assets it has and how its release builds stand. Don't just say "watching in background."
 
 On `release-ready`, the release can be installed or announced. On `release-build-failed`, investigate starting from the `step` and `excerpt` of each failure. On `release-incomplete`, report the `missing` globs — the build passed but did not upload what was expected.
