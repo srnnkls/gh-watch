@@ -2,6 +2,7 @@
 package excerpt
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 	"slices"
@@ -97,7 +98,7 @@ type job struct {
 }
 
 // Failures describes each failing check; excerpt errors are recorded, never returned.
-func (f *Fetcher) Failures(failing []checks.CheckRun) []checks.Failure {
+func (f *Fetcher) Failures(ctx context.Context, failing []checks.CheckRun) []checks.Failure {
 	out := make([]checks.Failure, 0, len(failing))
 	jobs := 0
 	for i := range failing {
@@ -108,7 +109,7 @@ func (f *Fetcher) Failures(failing []checks.CheckRun) []checks.Failure {
 			if known, ok := f.described[c.ID]; ok {
 				fl = known
 			} else {
-				f.describeJob(c.ID, &fl)
+				f.describeJob(ctx, c.ID, &fl)
 				if fl.ExcerptError == "" {
 					if f.described == nil {
 						f.described = make(map[int64]checks.Failure)
@@ -122,9 +123,9 @@ func (f *Fetcher) Failures(failing []checks.CheckRun) []checks.Failure {
 	return out
 }
 
-func (f Fetcher) describeJob(id int64, fl *checks.Failure) {
+func (f Fetcher) describeJob(ctx context.Context, id int64, fl *checks.Failure) {
 	var j job
-	if err := f.API.Get(fmt.Sprintf("repos/%s/%s/actions/jobs/%d", f.Owner, f.Repo, id), &j); err != nil {
+	if err := f.API.Get(ctx, fmt.Sprintf("repos/%s/%s/actions/jobs/%d", f.Owner, f.Repo, id), &j); err != nil {
 		fl.ExcerptError = err.Error()
 		return
 	}
@@ -138,7 +139,7 @@ func (f Fetcher) describeJob(id int64, fl *checks.Failure) {
 		}
 	}
 
-	log, err := f.API.Raw(fmt.Sprintf("repos/%s/%s/actions/jobs/%d/logs", f.Owner, f.Repo, id), "")
+	log, err := f.API.Raw(ctx, fmt.Sprintf("repos/%s/%s/actions/jobs/%d/logs", f.Owner, f.Repo, id), "")
 	if err != nil {
 		fl.ExcerptError = err.Error()
 		return

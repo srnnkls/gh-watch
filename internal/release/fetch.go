@@ -1,6 +1,7 @@
 package release
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -83,17 +84,17 @@ func (r *restRelease) toRelease() *Release {
 }
 
 // Fetch returns the target release, the commit its tag points at and the runs of its release workflows there.
-func (f *Fetcher) Fetch(owner, repo string) (*State, error) {
+func (f *Fetcher) Fetch(ctx context.Context, owner, repo string) (*State, error) {
 	target := f.Target.Commit
 	if target != "" {
-		sha, err := f.Commits.Resolve(owner, repo, target)
+		sha, err := f.Commits.Resolve(ctx, owner, repo, target)
 		if err != nil {
 			return nil, err
 		}
 		target = sha
 	}
 
-	rel, err := f.find(owner, repo, target)
+	rel, err := f.find(ctx, owner, repo, target)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +105,7 @@ func (f *Fetcher) Fetch(owner, repo string) (*State, error) {
 	case rel != nil:
 		state.Release = rel.toRelease()
 		tag = rel.TagName
-		if state.SHA, err = f.tagCommit(owner, repo, tag); err != nil {
+		if state.SHA, err = f.tagCommit(ctx, owner, repo, tag); err != nil {
 			return nil, err
 		}
 		if state.SHA == "" && fullSHA.MatchString(rel.TargetCommitish) {
@@ -113,7 +114,7 @@ func (f *Fetcher) Fetch(owner, repo string) (*State, error) {
 	case target != "":
 		state.SHA = target
 	case tag != "":
-		if state.SHA, err = f.tagCommit(owner, repo, tag); err != nil {
+		if state.SHA, err = f.tagCommit(ctx, owner, repo, tag); err != nil {
 			return nil, err
 		}
 	}
@@ -122,7 +123,7 @@ func (f *Fetcher) Fetch(owner, repo string) (*State, error) {
 		return state, nil
 	}
 
-	runs, workflows, err := f.Checks.FetchWithWorkflows(owner, repo, state.SHA)
+	runs, workflows, err := f.Checks.FetchWithWorkflows(ctx, owner, repo, state.SHA)
 	if err != nil {
 		return nil, fmt.Errorf("querying release builds: %w", err)
 	}
@@ -158,9 +159,9 @@ func (f *Fetcher) isReleaseWorkflow(w checks.WorkflowRun, tag string) bool {
 }
 
 // find returns the target release, or nil while it does not exist.
-func (f *Fetcher) find(owner, repo, commitSHA string) (*restRelease, error) {
+func (f *Fetcher) find(ctx context.Context, owner, repo, commitSHA string) (*restRelease, error) {
 	var page []restRelease
-	if err := f.API.Get(fmt.Sprintf("repos/%s/%s/releases?per_page=%d", owner, repo, pageSize), &page); err != nil {
+	if err := f.API.Get(ctx, fmt.Sprintf("repos/%s/%s/releases?per_page=%d", owner, repo, pageSize), &page); err != nil {
 		return nil, fmt.Errorf("listing releases: %w", err)
 	}
 
@@ -168,7 +169,7 @@ func (f *Fetcher) find(owner, repo, commitSHA string) (*restRelease, error) {
 		if i := slices.IndexFunc(page, func(r restRelease) bool { return r.ID == f.id }); i >= 0 {
 			return &page[i], nil
 		}
-		rel, ok, err := f.getOptional(fmt.Sprintf("repos/%s/%s/releases/%d", owner, repo, f.id))
+		rel, ok, err := f.getOptional(ctx, fmt.Sprintf("repos/%s/%s/releases/%d", owner, repo, f.id))
 		if ok || err != nil {
 			return rel, err
 		}
@@ -181,7 +182,7 @@ func (f *Fetcher) find(owner, repo, commitSHA string) (*restRelease, error) {
 		if i := slices.IndexFunc(page, func(r restRelease) bool { return r.TagName == f.Target.Tag }); i >= 0 {
 			found = &page[i]
 		} else if len(page) == pageSize {
-			rel, ok, err := f.getOptional(fmt.Sprintf("repos/%s/%s/releases/tags/%s", owner, repo, url.PathEscape(f.Target.Tag)))
+			rel, ok, err := f.getOptional(ctx, fmt.Sprintf("repos/%s/%s/releases/tags/%s", owner, repo, url.PathEscape(f.Target.Tag)))
 			if err != nil {
 				return nil, err
 			}
@@ -191,7 +192,7 @@ func (f *Fetcher) find(owner, repo, commitSHA string) (*restRelease, error) {
 		}
 	case commitSHA != "":
 		for i := range page {
-			sha, err := f.tagCommit(owner, repo, page[i].TagName)
+			sha, err := f.tagCommit(ctx, owner, repo, page[i].TagName)
 			if err != nil {
 				return nil, err
 			}
@@ -214,9 +215,9 @@ func (f *Fetcher) find(owner, repo, commitSHA string) (*restRelease, error) {
 }
 
 // getOptional decodes the release at p; ok is false when there is none.
-func (f *Fetcher) getOptional(p string) (rel *restRelease, ok bool, err error) {
+func (f *Fetcher) getOptional(ctx context.Context, p string) (rel *restRelease, ok bool, err error) {
 	rel = &restRelease{}
-	if err := f.API.Get(p, rel); err != nil {
+	if err := f.API.Get(ctx, p, rel); err != nil {
 		if isNotFound(err) {
 			return nil, false, nil
 		}
@@ -235,12 +236,12 @@ type gitObject struct {
 }
 
 // tagCommit returns the commit tag points at, peeling annotated tags, or "" while the tag does not exist.
-func (f *Fetcher) tagCommit(owner, repo, tag string) (string, error) {
+func (f *Fetcher) tagCommit(ctx context.Context, owner, repo, tag string) (string, error) {
 	if sha, ok := f.tagCommits[tag]; ok {
 		return sha, nil
 	}
 	var obj gitObject
-	if err := f.API.Get(fmt.Sprintf("repos/%s/%s/git/ref/tags/%s", owner, repo, tag), &obj); err != nil {
+	if err := f.API.Get(ctx, fmt.Sprintf("repos/%s/%s/git/ref/tags/%s", owner, repo, tag), &obj); err != nil {
 		if isNotFound(err) {
 			return "", nil
 		}
@@ -249,7 +250,7 @@ func (f *Fetcher) tagCommit(owner, repo, tag string) (string, error) {
 	for obj.Object.Type == "tag" {
 		sha := obj.Object.SHA
 		obj = gitObject{}
-		if err := f.API.Get(fmt.Sprintf("repos/%s/%s/git/tags/%s", owner, repo, sha), &obj); err != nil {
+		if err := f.API.Get(ctx, fmt.Sprintf("repos/%s/%s/git/tags/%s", owner, repo, sha), &obj); err != nil {
 			return "", fmt.Errorf("peeling tag %s: %w", tag, err)
 		}
 	}

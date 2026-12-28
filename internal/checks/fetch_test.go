@@ -41,7 +41,7 @@ func TestFetchMergesCheckRunsAndStatuses(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	runs, err := Fetcher{API: &ghapi.Client{HTTP: srv.Client(), BaseURL: srv.URL + "/"}}.Fetch("o", "r", "abc")
+	runs, err := Fetcher{API: &ghapi.Client{HTTP: srv.Client(), BaseURL: srv.URL + "/"}}.Fetch(t.Context(), "o", "r", "abc")
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
@@ -142,7 +142,7 @@ func TestFetchResolvesCancelledRuns(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			runs, err := Fetcher{API: &ghapi.Client{HTTP: srv.Client(), BaseURL: srv.URL + "/"}}.Fetch("o", "r", "abc")
+			runs, err := Fetcher{API: &ghapi.Client{HTTP: srv.Client(), BaseURL: srv.URL + "/"}}.Fetch(t.Context(), "o", "r", "abc")
 			if err != nil {
 				t.Fatalf("Fetch: %v", err)
 			}

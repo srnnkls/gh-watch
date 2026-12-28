@@ -2,7 +2,9 @@
 package tag
 
 import (
+	"context"
 	"fmt"
+	"net/http"
 	"path"
 
 	"github.com/cli/go-gh/v2/pkg/api"
@@ -15,7 +17,7 @@ const maxTags = 100
 
 // Fetcher retrieves tag state from GitHub.
 type Fetcher interface {
-	Fetch(owner, repo, match, contains string) (*State, error)
+	Fetch(ctx context.Context, owner, repo, match, contains string) (*State, error)
 }
 
 // GraphQLFetcher lists tags via GraphQL and, when a containment target is set,
@@ -53,7 +55,7 @@ type graphQLResponse struct {
 
 // Fetch returns up to the 100 most recent tags of owner/repo, keeping those matching the glob match when it is set,
 // and, when contains is set, records whether each tag includes that commit.
-func (f *GraphQLFetcher) Fetch(owner, repo, match, contains string) (*State, error) {
+func (f *GraphQLFetcher) Fetch(ctx context.Context, owner, repo, match, contains string) (*State, error) {
 	client, err := api.DefaultGraphQLClient()
 	if err != nil {
 		return nil, fmt.Errorf("creating GraphQL client: %w", err)
@@ -91,7 +93,7 @@ func (f *GraphQLFetcher) Fetch(owner, repo, match, contains string) (*State, err
 	}
 
 	var resp graphQLResponse
-	if err := client.Do(query, variables, &resp); err != nil {
+	if err := client.DoWithContext(ctx, query, variables, &resp); err != nil {
 		return nil, fmt.Errorf("querying tag state: %w", err)
 	}
 
@@ -123,7 +125,7 @@ func (f *GraphQLFetcher) Fetch(owner, repo, match, contains string) (*State, err
 		}
 
 		if contains != "" {
-			c, err := f.tagContains(owner, repo, contains, oid)
+			c, err := f.tagContains(ctx, owner, repo, contains, oid)
 			if err != nil {
 				return nil, err
 			}
@@ -137,7 +139,7 @@ func (f *GraphQLFetcher) Fetch(owner, repo, match, contains string) (*State, err
 }
 
 // tagContains reports whether tagSHA's history includes target, memoizing results.
-func (f *GraphQLFetcher) tagContains(owner, repo, target, tagSHA string) (bool, error) {
+func (f *GraphQLFetcher) tagContains(ctx context.Context, owner, repo, target, tagSHA string) (bool, error) {
 	if c, ok := f.containsCache[tagSHA]; ok {
 		return c, nil
 	}
@@ -153,7 +155,7 @@ func (f *GraphQLFetcher) tagContains(owner, repo, target, tagSHA string) (bool, 
 	// base...head: base (target) is an ancestor of head (tag) iff status is
 	// "ahead" or "identical". Using commit SHAs avoids slashes from tag names.
 	endpoint := fmt.Sprintf("repos/%s/%s/compare/%s...%s", owner, repo, target, tagSHA)
-	if err := client.Get(endpoint, &resp); err != nil {
+	if err := client.DoWithContext(ctx, http.MethodGet, endpoint, nil, &resp); err != nil {
 		return false, fmt.Errorf("comparing %s...%s: %w", target, tagSHA, err)
 	}
 

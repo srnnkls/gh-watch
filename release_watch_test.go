@@ -16,7 +16,6 @@ import (
 
 	"github.com/justincampbell/gh-watch/internal/checks"
 	"github.com/justincampbell/gh-watch/internal/events"
-	"github.com/justincampbell/gh-watch/internal/excerpt"
 	"github.com/justincampbell/gh-watch/internal/ghapi"
 	"github.com/justincampbell/gh-watch/internal/poller"
 	"github.com/justincampbell/gh-watch/internal/release"
@@ -148,12 +147,12 @@ func runReleaseWatch(t *testing.T, target release.Target, rules release.Rules, s
 	t.Cleanup(srv.Close)
 
 	client := &ghapi.Client{HTTP: srv.Client(), BaseURL: srv.URL + "/"}
-	env := events.Env{Failures: (&excerpt.Fetcher{API: client, Owner: "o", Repo: "r"}).Failures}
+	env := events.Env{Failures: failuresOf(t.Context(), client, "o", "r")}
 	cfg := releaseWatch(release.NewFetcher(client, target), env, rules, "o", "r")
 	fetch := cfg.Fetch
-	cfg.Fetch = func() (*release.State, error) {
+	cfg.Fetch = func(ctx context.Context) (*release.State, error) {
 		gh.next()
-		return fetch()
+		return fetch(ctx)
 	}
 	var emitted []events.Event
 	cfg.OnEvents = func(evts []events.Event) { emitted = append(emitted, evts...) }

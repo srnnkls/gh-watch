@@ -151,7 +151,7 @@ func TestFailures(t *testing.T) {
 	actions := func(id int64) checks.CheckRun {
 		return checks.CheckRun{ID: id, Kind: checks.KindCheckRun, App: "github-actions", Name: "job", URL: "https://details"}
 	}
-	got := f.Failures([]checks.CheckRun{
+	got := f.Failures(t.Context(), []checks.CheckRun{
 		actions(1),
 		{Kind: checks.KindStatus, Name: "ci/external", URL: "https://ext"},
 		actions(2), actions(3), actions(4),
@@ -176,7 +176,7 @@ func TestFailures(t *testing.T) {
 		t.Errorf("expected %d log requests, got %d", maxJobs, logRequests)
 	}
 
-	again := f.Failures([]checks.CheckRun{actions(1), actions(2)})
+	again := f.Failures(t.Context(), []checks.CheckRun{actions(1), actions(2)})
 	if logRequests != maxJobs+1 {
 		t.Errorf("expected a described job to be reused and a failed one retried, got %d log requests", logRequests)
 	}

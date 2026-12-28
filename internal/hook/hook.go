@@ -209,7 +209,11 @@ func (h *Hook) watchMerge(args string) {
 // watchPR watches the PR given by arg, a number or head branch, or else the current branch's, in repo when given.
 func (h *Hook) watchPR(arg, repo string) {
 	if arg == "" && repo != "" {
-		arg, _ = h.Run(h.dir, "git", "branch", "--show-current")
+		branch, err := h.Run(h.dir, "git", "branch", "--show-current")
+		if err != nil {
+			return
+		}
+		arg = branch
 	}
 	view := []string{"pr", "view"}
 	if arg != "" {
@@ -283,7 +287,8 @@ func (h *Hook) watchPush(args string) {
 		if err != nil {
 			return
 		}
-		if pushed, _ := h.Run(h.dir, "git", "rev-parse", "@{push}"); pushed != sha {
+		pushed, err := h.Run(h.dir, "git", "rev-parse", "@{push}")
+		if err != nil || pushed != sha {
 			return
 		}
 		tracking, err := h.Run(h.dir, "git", "rev-parse", "--symbolic-full-name", "@{push}")
@@ -309,7 +314,11 @@ func (h *Hook) watchPush(args string) {
 			dst = src
 		}
 		if dst == "HEAD" {
-			dst, _ = h.Run(h.dir, "git", "branch", "--show-current")
+			branch, err := h.Run(h.dir, "git", "branch", "--show-current")
+			if err != nil {
+				continue
+			}
+			dst = branch
 		}
 		dst = strings.TrimPrefix(dst, "refs/heads/")
 		sha, err := h.Run(h.dir, "git", "rev-parse", "-q", "--verify", src+"^{commit}")
@@ -454,7 +463,7 @@ func (h *Hook) hasWorkflows() bool {
 		return false
 	}
 	for _, ext := range []string{"*.yml", "*.yaml"} {
-		if found, _ := filepath.Glob(filepath.Join(top, ".github", "workflows", ext)); len(found) > 0 {
+		if found, err := filepath.Glob(filepath.Join(top, ".github", "workflows", ext)); err == nil && len(found) > 0 {
 			return true
 		}
 	}

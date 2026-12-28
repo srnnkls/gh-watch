@@ -71,7 +71,7 @@ type Verdict struct {
 
 // Config configures the poller for any watchable resource type S.
 type Config[S any] struct {
-	Fetch    func() (*S, error)
+	Fetch    func(context.Context) (*S, error)
 	Diff     func(old, cur *S) []events.Event
 	Terminal func(*S) (Verdict, bool)
 	Strategy Strategy
@@ -245,7 +245,7 @@ func appendNew(evts, more []events.Event) []events.Event {
 // multi-minute GitHub incident rather than exit mid-outage.
 const defaultRetryBudget = 30 * time.Minute
 
-func fetchWithRetry[S any](ctx context.Context, fetch func() (*S, error), budget time.Duration, notifyOut io.Writer) (*S, error) {
+func fetchWithRetry[S any](ctx context.Context, fetch func(context.Context) (*S, error), budget time.Duration, notifyOut io.Writer) (*S, error) {
 	if budget <= 0 {
 		budget = defaultRetryBudget
 	}
@@ -254,7 +254,7 @@ func fetchWithRetry[S any](ctx context.Context, fetch func() (*S, error), budget
 	}
 
 	op := func() (*S, error) {
-		s, err := fetch()
+		s, err := fetch(ctx)
 		if err == nil {
 			return s, nil
 		}

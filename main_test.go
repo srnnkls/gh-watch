@@ -1,11 +1,15 @@
 package main
 
 import (
+	"context"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/justincampbell/gh-watch/internal/output"
 	"github.com/justincampbell/gh-watch/internal/poller"
 	"github.com/justincampbell/gh-watch/internal/pr"
 )
@@ -65,7 +69,7 @@ func TestParseSince(t *testing.T) {
 
 func TestCommitRepoPrefersRemoteContainingCommit(t *testing.T) {
 	dir := t.TempDir()
-	setup := exec.Command("sh", "-c", `set -e
+	setup := exec.CommandContext(t.Context(), "sh", "-c", `set -e
 		export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 		git init -q
 		git commit -q --allow-empty -m base
@@ -100,7 +104,7 @@ func TestCommitRepoPrefersRemoteContainingCommit(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			owner, name, err := commitRepo(tt.flag, tt.sha)
+			owner, name, err := commitRepo(t.Context(), tt.flag, tt.sha)
 			if err != nil || owner+"/"+name != tt.want {
 				t.Errorf("commitRepo(%q, %q) = %s/%s, %v; want %s", tt.flag, tt.sha, owner, name, err, tt.want)
 			}
@@ -113,12 +117,39 @@ func TestAgentHookTellsABackgroundSessionApart(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", "/xdg")
 
 	t.Setenv("CLAUDE_JOB_DIR", "")
-	if h := agentHook(); h.Background || h.Terminal != "t7" || h.StateDir != "/xdg/gh-watch" {
+	h, err := agentHook(t.Context())
+	if err != nil {
+		t.Fatalf("agentHook in an hc terminal: %v", err)
+	}
+	if h.Background || h.Terminal != "t7" || h.StateDir != "/xdg/gh-watch" {
 		t.Errorf("in an hc terminal: background %t, terminal %q, state in %q", h.Background, h.Terminal, h.StateDir)
 	}
 
 	t.Setenv("CLAUDE_JOB_DIR", "/jobs/af18dfad")
-	if h := agentHook(); !h.Background || h.StateDir != "/jobs/af18dfad/tmp" {
+	h, err = agentHook(t.Context())
+	if err != nil {
+		t.Fatalf("agentHook in a background session: %v", err)
+	}
+	if !h.Background || h.StateDir != "/jobs/af18dfad/tmp" {
 		t.Errorf("in a background session: background %t, state in %q", h.Background, h.StateDir)
+	}
+}
+
+func TestAnInterruptedWatchStillSendsItsVerdict(t *testing.T) {
+	succeeds, err := exec.LookPath("true")
+	if err != nil {
+		t.Fatalf("finding a command to stand in for hc: %v", err)
+	}
+	dir := t.TempDir()
+	if err := os.Symlink(succeeds, filepath.Join(dir, "hc")); err != nil {
+		t.Fatalf("linking hc: %v", err)
+	}
+	t.Setenv("PATH", dir)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	opts := options{send: "t7"}
+	if err := opts.writer(ctx, output.Element{}).Send("interrupted"); err != nil {
+		t.Errorf("Send after an interrupt: %v", err)
 	}
 }

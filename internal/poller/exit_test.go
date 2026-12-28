@@ -34,7 +34,7 @@ func sequence(batches ...[]events.Event) func(_, _ *int) []events.Event {
 	}
 }
 
-func fetchInt() (*int, error) {
+func fetchInt(context.Context) (*int, error) {
 	v := 1
 	return &v, nil
 }
@@ -115,7 +115,7 @@ func TestRunExitCodes(t *testing.T) {
 		{
 			name: "permanent error exits 2",
 			cfg: Config[int]{
-				Fetch: func() (*int, error) { return nil, &api.HTTPError{StatusCode: 404} },
+				Fetch: func(context.Context) (*int, error) { return nil, &api.HTTPError{StatusCode: 404} },
 				Diff:  sequence(),
 			},
 			want: ExitUsage,
@@ -123,7 +123,7 @@ func TestRunExitCodes(t *testing.T) {
 		{
 			name: "transient errors past the retry budget exit 3",
 			cfg: Config[int]{
-				Fetch:       func() (*int, error) { return nil, &api.HTTPError{StatusCode: 502} },
+				Fetch:       func(context.Context) (*int, error) { return nil, &api.HTTPError{StatusCode: 502} },
 				Diff:        sequence(),
 				RetryBudget: 50 * time.Millisecond,
 			},
@@ -156,7 +156,7 @@ func TestRunKeepsWatchingUntilVerdictDeadline(t *testing.T) {
 	deadline := time.Now().Add(80 * time.Millisecond)
 	var polls int
 	cfg := Config[int]{
-		Fetch: func() (*int, error) { polls++; return fetchInt() },
+		Fetch: func(ctx context.Context) (*int, error) { polls++; return fetchInt(ctx) },
 		Diff:  sequence(),
 		Terminal: func(*int) (Verdict, bool) {
 			return Verdict{Code: ExitFailure, Deadline: deadline}, true
@@ -181,7 +181,7 @@ func TestRunKeepsWatchingUntilVerdictDeadline(t *testing.T) {
 func TestRunVerdictWithdrawnWhenStateRecovers(t *testing.T) {
 	var polls int
 	cfg := Config[int]{
-		Fetch: func() (*int, error) { polls++; return fetchInt() },
+		Fetch: func(ctx context.Context) (*int, error) { polls++; return fetchInt(ctx) },
 		Diff:  sequence(),
 		Terminal: func(*int) (Verdict, bool) {
 			if polls == 1 {
@@ -284,12 +284,12 @@ func TestRunPollsRightAwayOnWake(t *testing.T) {
 	wake := make(chan struct{}, 1)
 	var polls int
 	cfg := Config[int]{
-		Fetch: func() (*int, error) {
+		Fetch: func(ctx context.Context) (*int, error) {
 			polls++
 			if polls == 1 {
 				wake <- struct{}{}
 			}
-			return fetchInt()
+			return fetchInt(ctx)
 		},
 		Diff:           sequence([]events.Event{{Event: events.InitialState}}, []events.Event{{Event: events.CommentAdded}}),
 		Wake:           wake,
@@ -304,5 +304,27 @@ func TestRunPollsRightAwayOnWake(t *testing.T) {
 	}
 	if polls != 2 {
 		t.Errorf("expected the wake-up to trigger the second poll, got %d polls", polls)
+	}
+}
+
+func TestRunInterruptsAFetchInFlight(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cfg := Config[int]{
+		Fetch: func(ctx context.Context) (*int, error) {
+			cancel()
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(5 * time.Second):
+				return fetchInt(ctx)
+			}
+		},
+		Diff:           sequence([]events.Event{{Event: events.CommentAdded}}),
+		Once:           true,
+		Strategy:       &FixedStrategy{Duration: time.Millisecond},
+		RetryNotifyOut: io.Discard,
+	}
+	if got := code(Run(ctx, cfg)); got != ExitInterrupted {
+		t.Errorf("exit code %d, want %d", got, ExitInterrupted)
 	}
 }

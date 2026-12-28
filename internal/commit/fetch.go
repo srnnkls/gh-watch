@@ -2,6 +2,7 @@
 package commit
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -12,7 +13,7 @@ import (
 
 // Fetcher retrieves commit CI state from GitHub.
 type Fetcher interface {
-	Fetch(owner, repo, sha string) (*State, error)
+	Fetch(ctx context.Context, owner, repo, sha string) (*State, error)
 }
 
 // RESTFetcher resolves the commit once, then lists its checks over ETag-revalidated REST.
@@ -29,13 +30,13 @@ func NewFetcher(client *ghapi.Client) *RESTFetcher {
 }
 
 // Fetch resolves ref to a commit SHA, once per ref, and returns that commit's checks.
-func (f *RESTFetcher) Fetch(owner, repo, ref string) (*State, error) {
-	sha, err := f.Resolve(owner, repo, ref)
+func (f *RESTFetcher) Fetch(ctx context.Context, owner, repo, ref string) (*State, error) {
+	sha, err := f.Resolve(ctx, owner, repo, ref)
 	if err != nil {
 		return nil, err
 	}
 
-	runs, err := f.Checks.Fetch(owner, repo, sha)
+	runs, err := f.Checks.Fetch(ctx, owner, repo, sha)
 	if err != nil {
 		return nil, fmt.Errorf("querying commit status: %w", err)
 	}
@@ -44,12 +45,12 @@ func (f *RESTFetcher) Fetch(owner, repo, ref string) (*State, error) {
 }
 
 // Resolve returns the full SHA of ref, asking GitHub once per ref.
-func (f *RESTFetcher) Resolve(owner, repo, ref string) (string, error) {
+func (f *RESTFetcher) Resolve(ctx context.Context, owner, repo, ref string) (string, error) {
 	key := owner + "/" + repo + "@" + ref
 	if sha, ok := f.resolved[key]; ok {
 		return sha, nil
 	}
-	body, err := f.API.Raw(fmt.Sprintf("repos/%s/%s/commits/%s", owner, repo, ref), "application/vnd.github.sha")
+	body, err := f.API.Raw(ctx, fmt.Sprintf("repos/%s/%s/commits/%s", owner, repo, ref), "application/vnd.github.sha")
 	if err != nil {
 		return "", fmt.Errorf("resolving commit %s: %w", ref, err)
 	}
