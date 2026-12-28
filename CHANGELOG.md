@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.7.9](https://github.com/srnnkls/gh-watch/compare/v0.7.8...v0.7.9) (2026-12-28)
+
+
+### Bug Fixes
+
+* end a request in flight when a watch is interrupted ([12b4cea](https://github.com/srnnkls/gh-watch/commit/12b4cea098b3de546ea0783eec8234a4b8bb4e1a))
+
+
+### Documentation
+
+* drop bold from the README and the plugin's skills ([3a18fdd](https://github.com/srnnkls/gh-watch/commit/3a18fddceb82bef09903f254238041694fc37eb1))
+
+
+### Miscellaneous Tasks
+
+* lint the pages agents read with loqui.agents ([59655cc](https://github.com/srnnkls/gh-watch/commit/59655cc0af04de50ae9d4713f4048709975eea2d))
+* take loqui 0.6 by version range ([9eefc90](https://github.com/srnnkls/gh-watch/commit/9eefc90b06029e8758eb2bbbd76a56efed1a853e))
+
 ## [0.7.8](https://github.com/srnnkls/gh-watch/compare/v0.7.7...v0.7.8) (2026-12-27)
 
 
