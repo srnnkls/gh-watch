@@ -33,7 +33,7 @@ func TestFetchResolvesShortSHAOnce(t *testing.T) {
 
 	f := NewFetcher(&ghapi.Client{HTTP: srv.Client(), BaseURL: srv.URL + "/"})
 	for range 2 {
-		state, err := f.Fetch("o", "r", "abc")
+		state, err := f.Fetch(t.Context(), "o", "r", "abc")
 		if err != nil {
 			t.Fatalf("Fetch: %v", err)
 		}

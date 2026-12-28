@@ -35,7 +35,7 @@ func TestPushKind(t *testing.T) {
 			defer srv.Close()
 
 			client := &ghapi.Client{HTTP: srv.Client(), BaseURL: srv.URL + "/"}
-			if got := PushKind(client, "o", "r", "aaa", "bbb"); got != tt.want {
+			if got := PushKind(t.Context(), client, "o", "r", "aaa", "bbb"); got != tt.want {
 				t.Errorf("PushKind = %s, want %s", got, tt.want)
 			}
 		})

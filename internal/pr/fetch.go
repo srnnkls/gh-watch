@@ -2,6 +2,7 @@
 package pr
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,7 +18,7 @@ import (
 
 // Fetcher retrieves PR state from GitHub.
 type Fetcher interface {
-	Fetch(owner, repo string, number int) (*State, error)
+	Fetch(ctx context.Context, owner, repo string, number int) (*State, error)
 }
 
 // HybridFetcher reads PR metadata over GraphQL and checks, reviews and comments over ETag-revalidated REST.
@@ -181,7 +182,7 @@ type restComment struct {
 }
 
 // Fetch returns the current state of pull request number in owner/repo, creating the GraphQL client on first use.
-func (f *HybridFetcher) Fetch(owner, repo string, number int) (*State, error) {
+func (f *HybridFetcher) Fetch(ctx context.Context, owner, repo string, number int) (*State, error) {
 	if f.GraphQL == nil {
 		client, err := api.DefaultGraphQLClient()
 		if err != nil {
@@ -197,7 +198,7 @@ func (f *HybridFetcher) Fetch(owner, repo string, number int) (*State, error) {
 	}
 
 	var resp graphQLResponse
-	if err := f.GraphQL.Do(prQuery, variables, &resp); err != nil {
+	if err := f.GraphQL.DoWithContext(ctx, prQuery, variables, &resp); err != nil {
 		return nil, fmt.Errorf("querying PR state: %w", err)
 	}
 
@@ -258,14 +259,14 @@ func (f *HybridFetcher) Fetch(owner, repo string, number int) (*State, error) {
 	}
 
 	if state.HeadSHA != "" {
-		runs, err := f.Checks.Fetch(owner, repo, state.HeadSHA)
+		runs, err := f.Checks.Fetch(ctx, owner, repo, state.HeadSHA)
 		if err != nil {
 			return nil, err
 		}
 		state.CheckRuns = runs
 	}
 
-	if err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/pulls/%d/reviews?per_page=100", owner, repo, number), func(body []byte) error {
+	if err := f.API.GetAll(ctx, fmt.Sprintf("repos/%s/%s/pulls/%d/reviews?per_page=100", owner, repo, number), func(body []byte) error {
 		var page []restReview
 		if err := json.Unmarshal(body, &page); err != nil {
 			return fmt.Errorf("decoding page: %w", err)
@@ -291,7 +292,7 @@ func (f *HybridFetcher) Fetch(owner, repo string, number int) (*State, error) {
 		return nil, fmt.Errorf("listing reviews: %w", err)
 	}
 
-	if err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/issues/%d/comments?per_page=100", owner, repo, number), func(body []byte) error {
+	if err := f.API.GetAll(ctx, fmt.Sprintf("repos/%s/%s/issues/%d/comments?per_page=100", owner, repo, number), func(body []byte) error {
 		var page []restComment
 		if err := json.Unmarshal(body, &page); err != nil {
 			return fmt.Errorf("decoding page: %w", err)
@@ -310,7 +311,7 @@ func (f *HybridFetcher) Fetch(owner, repo string, number int) (*State, error) {
 		return nil, fmt.Errorf("listing comments: %w", err)
 	}
 
-	if err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/pulls/%d/comments?per_page=100", owner, repo, number), func(body []byte) error {
+	if err := f.API.GetAll(ctx, fmt.Sprintf("repos/%s/%s/pulls/%d/comments?per_page=100", owner, repo, number), func(body []byte) error {
 		var page []restReviewComment
 		if err := json.Unmarshal(body, &page); err != nil {
 			return fmt.Errorf("decoding page: %w", err)
@@ -363,11 +364,11 @@ func stateToStatus(s string) string {
 }
 
 // PushKind classifies a head change as "normal" when after descends from before, else "force".
-func PushKind(client *ghapi.Client, owner, repo, before, after string) string {
+func PushKind(ctx context.Context, client *ghapi.Client, owner, repo, before, after string) string {
 	var cmp struct {
 		Status string `json:"status"`
 	}
-	err := client.Get(fmt.Sprintf("repos/%s/%s/compare/%s...%s?per_page=1", owner, repo, before, after), &cmp)
+	err := client.Get(ctx, fmt.Sprintf("repos/%s/%s/compare/%s...%s?per_page=1", owner, repo, before, after), &cmp)
 	var httpErr *api.HTTPError
 	switch {
 	case errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusNotFound:

@@ -34,7 +34,10 @@ func TestRoundTrip(t *testing.T) {
 	if e := dst.Cache()["https://api/x"]; e.ETag != `"e1"` || string(e.Body) != `{"a":1}` {
 		t.Errorf("expected ETags to be restored, got %+v", dst.Cache())
 	}
-	entries, _ := os.ReadDir(filepath.Dir(path))
+	entries, err := os.ReadDir(filepath.Dir(path))
+	if err != nil {
+		t.Fatalf("ReadDir: %v", err)
+	}
 	if len(entries) != 1 {
 		t.Errorf("expected no temporary files left, got %d entries", len(entries))
 	}

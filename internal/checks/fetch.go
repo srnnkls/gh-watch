@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -86,15 +87,15 @@ func (w *WorkflowRun) replaces(old *WorkflowRun) bool {
 
 // Fetch returns the latest check run per name, the latest status per context, and workflow runs without check runs on sha.
 // Cancelled checks whose workflow ran again on the branch are left out when that run is on sha too, else marked SupersededBy it.
-func (f Fetcher) Fetch(owner, repo, sha string) ([]CheckRun, error) {
-	runs, workflows, err := f.FetchWithWorkflows(owner, repo, sha)
+func (f Fetcher) Fetch(ctx context.Context, owner, repo, sha string) ([]CheckRun, error) {
+	runs, workflows, err := f.FetchWithWorkflows(ctx, owner, repo, sha)
 	if err != nil {
 		return nil, err
 	}
-	return f.resolveCancelled(owner, repo, runs, workflows)
+	return f.resolveCancelled(ctx, owner, repo, runs, workflows)
 }
 
-func (f Fetcher) resolveCancelled(owner, repo string, runs []CheckRun, workflows []WorkflowRun) ([]CheckRun, error) {
+func (f Fetcher) resolveCancelled(ctx context.Context, owner, repo string, runs []CheckRun, workflows []WorkflowRun) ([]CheckRun, error) {
 	cancelled := make(map[int64]bool)
 	for i := range runs {
 		if runs[i].Conclusion == "CANCELLED" {
@@ -112,7 +113,7 @@ func (f Fetcher) resolveCancelled(owner, repo string, runs []CheckRun, workflows
 			repeated[old.CheckSuiteID] = true
 			continue
 		}
-		successor, err := f.successor(owner, repo, old)
+		successor, err := f.successor(ctx, owner, repo, old)
 		if err != nil {
 			return nil, err
 		}
@@ -134,12 +135,12 @@ func (f Fetcher) resolveCancelled(owner, repo string, runs []CheckRun, workflows
 }
 
 // successor is the newest run that replaces old, or zero when there is none.
-func (f Fetcher) successor(owner, repo string, old *WorkflowRun) (Successor, error) {
+func (f Fetcher) successor(ctx context.Context, owner, repo string, old *WorkflowRun) (Successor, error) {
 	var page struct {
 		WorkflowRuns []restWorkflowRun `json:"workflow_runs"`
 	}
 	path := fmt.Sprintf("repos/%s/%s/actions/workflows/%d/runs?branch=%s&per_page=30", owner, repo, old.WorkflowID, url.QueryEscape(old.HeadBranch))
-	if err := f.API.Get(path, &page); err != nil {
+	if err := f.API.Get(ctx, path, &page); err != nil {
 		return Successor{}, fmt.Errorf("listing newer workflow runs: %w", err)
 	}
 	for i := range page.WorkflowRuns {
@@ -151,13 +152,13 @@ func (f Fetcher) successor(owner, repo string, old *WorkflowRun) (Successor, err
 }
 
 // FetchWithWorkflows returns the checks on sha as GitHub reports them, and every workflow run on sha.
-func (f Fetcher) FetchWithWorkflows(owner, repo, sha string) ([]CheckRun, []WorkflowRun, error) {
+func (f Fetcher) FetchWithWorkflows(ctx context.Context, owner, repo, sha string) ([]CheckRun, []WorkflowRun, error) {
 	var (
 		runs      []CheckRun
 		workflows []WorkflowRun
 	)
 
-	if err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/commits/%s/check-runs?per_page=100", owner, repo, sha), func(body []byte) error {
+	if err := f.API.GetAll(ctx, fmt.Sprintf("repos/%s/%s/commits/%s/check-runs?per_page=100", owner, repo, sha), func(body []byte) error {
 		var page struct {
 			CheckRuns []restCheckRun `json:"check_runs"`
 		}
@@ -172,7 +173,7 @@ func (f Fetcher) FetchWithWorkflows(owner, repo, sha string) ([]CheckRun, []Work
 		return nil, nil, fmt.Errorf("listing check runs: %w", err)
 	}
 
-	if err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/commits/%s/status?per_page=100", owner, repo, sha), func(body []byte) error {
+	if err := f.API.GetAll(ctx, fmt.Sprintf("repos/%s/%s/commits/%s/status?per_page=100", owner, repo, sha), func(body []byte) error {
 		var page struct {
 			Statuses []restStatus `json:"statuses"`
 		}
@@ -191,7 +192,7 @@ func (f Fetcher) FetchWithWorkflows(owner, repo, sha string) ([]CheckRun, []Work
 	for i := range runs {
 		suites[runs[i].SuiteID] = true
 	}
-	if err := f.API.GetAll(fmt.Sprintf("repos/%s/%s/actions/runs?head_sha=%s&per_page=100", owner, repo, sha), func(body []byte) error {
+	if err := f.API.GetAll(ctx, fmt.Sprintf("repos/%s/%s/actions/runs?head_sha=%s&per_page=100", owner, repo, sha), func(body []byte) error {
 		var page struct {
 			WorkflowRuns []restWorkflowRun `json:"workflow_runs"`
 		}

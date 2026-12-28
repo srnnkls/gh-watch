@@ -20,7 +20,7 @@ import (
 
 func TestRunRecoversFromTransientError(t *testing.T) {
 	var calls int
-	fetch := func() (*int, error) {
+	fetch := func(context.Context) (*int, error) {
 		calls++
 		if calls == 1 {
 			return nil, &api.HTTPError{StatusCode: 504, Message: "Gateway Timeout"}
@@ -53,7 +53,7 @@ func TestRunRecoversFromTransientError(t *testing.T) {
 
 func TestRunDoesNotRetryPermanentError(t *testing.T) {
 	var calls int
-	fetch := func() (*int, error) {
+	fetch := func(context.Context) (*int, error) {
 		calls++
 		return nil, &api.HTTPError{StatusCode: 404, Message: "Not Found"}
 	}
@@ -83,7 +83,7 @@ func TestRunDoesNotRetryPermanentError(t *testing.T) {
 }
 
 func TestRunGivesUpWhenBudgetIsExhausted(t *testing.T) {
-	fetch := func() (*int, error) {
+	fetch := func(context.Context) (*int, error) {
 		return nil, &api.HTTPError{StatusCode: 503, Message: "Service Unavailable"}
 	}
 
@@ -132,7 +132,7 @@ func TestRunSurvivesOutage(t *testing.T) {
 	defer srv.Close()
 
 	client := stubGraphQLClient(t, srv.URL)
-	fetch := func() (*int, error) {
+	fetch := func(context.Context) (*int, error) {
 		var resp struct {
 			Repository struct {
 				PullRequest struct{ Number int }
@@ -264,7 +264,7 @@ func TestRunLogsEachPollToDebug(t *testing.T) {
 	var polls int
 	var debug bytes.Buffer
 	cfg := Config[int]{
-		Fetch: func() (*int, error) {
+		Fetch: func(context.Context) (*int, error) {
 			polls++
 			return &polls, nil
 		},

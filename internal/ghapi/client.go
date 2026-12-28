@@ -2,6 +2,7 @@
 package ghapi
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -55,8 +56,8 @@ func restPrefix(host string) string {
 }
 
 // Get decodes the first page of path into out, revalidating with the cached ETag.
-func (c *Client) Get(path string, out any) error {
-	body, _, err := c.do(c.url(path), "", true)
+func (c *Client) Get(ctx context.Context, path string, out any) error {
+	body, _, err := c.do(ctx, c.url(path), "", true)
 	if err != nil {
 		return err
 	}
@@ -67,10 +68,10 @@ func (c *Client) Get(path string, out any) error {
 }
 
 // GetAll calls page with each page of a paginated list, following Link rel="next".
-func (c *Client) GetAll(path string, page func(body []byte) error) error {
+func (c *Client) GetAll(ctx context.Context, path string, page func(body []byte) error) error {
 	next := c.url(path)
 	for next != "" {
-		body, header, err := c.do(next, "", true)
+		body, header, err := c.do(ctx, next, "", true)
 		if err != nil {
 			return err
 		}
@@ -83,8 +84,8 @@ func (c *Client) GetAll(path string, page func(body []byte) error) error {
 }
 
 // Raw returns the body of path without revalidation, e.g. job logs.
-func (c *Client) Raw(path, accept string) ([]byte, error) {
-	body, _, err := c.do(c.url(path), accept, false)
+func (c *Client) Raw(ctx context.Context, path, accept string) ([]byte, error) {
+	body, _, err := c.do(ctx, c.url(path), accept, false)
 	return body, err
 }
 
@@ -116,8 +117,8 @@ func (c *Client) url(path string) string {
 	return c.BaseURL + strings.TrimPrefix(path, "/")
 }
 
-func (c *Client) do(url, accept string, conditional bool) ([]byte, http.Header, error) {
-	req, err := http.NewRequest(http.MethodGet, url, http.NoBody)
+func (c *Client) do(ctx context.Context, url, accept string, conditional bool) ([]byte, http.Header, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
 	if err != nil {
 		return nil, nil, fmt.Errorf("building request: %w", err)
 	}
@@ -196,11 +197,11 @@ func nextLink(link string) string {
 }
 
 // Login returns the login of the authenticated user.
-func (c *Client) Login() (string, error) {
+func (c *Client) Login(ctx context.Context) (string, error) {
 	var user struct {
 		Login string `json:"login"`
 	}
-	if err := c.Get("user", &user); err != nil {
+	if err := c.Get(ctx, "user", &user); err != nil {
 		return "", fmt.Errorf("looking up the authenticated user: %w", err)
 	}
 	return user.Login, nil

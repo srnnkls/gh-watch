@@ -2,6 +2,7 @@
 package branch
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/cli/go-gh/v2/pkg/api"
@@ -9,7 +10,7 @@ import (
 
 // Fetcher retrieves branch state from GitHub.
 type Fetcher interface {
-	Fetch(owner, repo, branch string) (*State, error)
+	Fetch(ctx context.Context, owner, repo, branch string) (*State, error)
 }
 
 // GraphQLFetcher uses the GitHub GraphQL API via go-gh.
@@ -38,7 +39,7 @@ type graphQLResponse struct {
 }
 
 // Fetch returns the head commit of branch in owner/repo.
-func (f *GraphQLFetcher) Fetch(owner, repo, branch string) (*State, error) {
+func (f *GraphQLFetcher) Fetch(ctx context.Context, owner, repo, branch string) (*State, error) {
 	client, err := api.DefaultGraphQLClient()
 	if err != nil {
 		return nil, fmt.Errorf("creating GraphQL client: %w", err)
@@ -70,7 +71,7 @@ func (f *GraphQLFetcher) Fetch(owner, repo, branch string) (*State, error) {
 	}
 
 	var resp graphQLResponse
-	if err := client.Do(query, variables, &resp); err != nil {
+	if err := client.DoWithContext(ctx, query, variables, &resp); err != nil {
 		return nil, fmt.Errorf("querying branch state: %w", err)
 	}
 

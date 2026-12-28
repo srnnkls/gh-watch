@@ -82,8 +82,8 @@ func (r Rules) Missing(assets []Asset) []string {
 	var missing []string
 	for _, glob := range r.Expect {
 		if !slices.ContainsFunc(assets, func(a Asset) bool {
-			ok, _ := path.Match(glob, a.Name)
-			return ok
+			matched, err := path.Match(glob, a.Name)
+			return err == nil && matched
 		}) {
 			missing = append(missing, glob)
 		}

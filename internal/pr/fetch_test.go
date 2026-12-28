@@ -27,7 +27,10 @@ func newStubFetcher(t *testing.T, routes map[string]string) *HybridFetcher {
 	}))
 	t.Cleanup(srv.Close)
 
-	target, _ := url.Parse(srv.URL)
+	target, err := url.Parse(srv.URL)
+	if err != nil {
+		t.Fatalf("parsing the server URL: %v", err)
+	}
 	gql, err := api.NewGraphQLClient(api.ClientOptions{
 		Host:      "github.localhost",
 		AuthToken: "stub",
@@ -64,7 +67,7 @@ func TestFetchCombinesGraphQLAndREST(t *testing.T) {
 		"/repos/o/r/pulls/7/comments":         `[{"id":31,"user":{"login":"carol"},"body":"nit","path":"a.go","line":null,"original_line":4,"in_reply_to_id":30}]`,
 	})
 
-	state, err := f.Fetch("o", "r", 7)
+	state, err := f.Fetch(t.Context(), "o", "r", 7)
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}

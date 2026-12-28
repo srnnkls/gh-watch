@@ -34,7 +34,7 @@ func TestGetRevalidatesWithETag(t *testing.T) {
 
 	for range 3 {
 		var out struct{ N int }
-		if err := c.Get("thing", &out); err != nil {
+		if err := c.Get(t.Context(), "thing", &out); err != nil {
 			t.Fatalf("Get: %v", err)
 		}
 		if out.N != 7 {
@@ -56,7 +56,7 @@ func TestSetCacheRestoresETags(t *testing.T) {
 	c.SetCache(map[string]CacheEntry{c.BaseURL + "thing": {ETag: `"saved"`, Body: []byte(`{"n":3}`)}})
 
 	var out struct{ N int }
-	if err := c.Get("thing", &out); err != nil {
+	if err := c.Get(t.Context(), "thing", &out); err != nil {
 		t.Fatalf("Get: %v", err)
 	}
 	if out.N != 3 {
@@ -80,7 +80,7 @@ func TestGetAllFollowsLinkHeader(t *testing.T) {
 	base = c.BaseURL
 
 	var pages []string
-	err := c.GetAll("items", func(body []byte) error {
+	err := c.GetAll(t.Context(), "items", func(body []byte) error {
 		pages = append(pages, string(body))
 		return nil
 	})
@@ -98,7 +98,7 @@ func TestPollIntervalHeader(t *testing.T) {
 		_, _ = io.WriteString(w, `{}`)
 	})
 	var out struct{}
-	if err := c.Get("x", &out); err != nil {
+	if err := c.Get(t.Context(), "x", &out); err != nil {
 		t.Fatalf("Get: %v", err)
 	}
 	if got := c.PollInterval(); got != 90*time.Second {
@@ -113,7 +113,7 @@ func TestErrorsAreHTTPErrors(t *testing.T) {
 		_, _ = io.WriteString(w, `{"message":"Not Found"}`)
 	})
 	var out struct{}
-	err := c.Get("missing", &out)
+	err := c.Get(t.Context(), "missing", &out)
 	var httpErr *api.HTTPError
 	if !errors.As(err, &httpErr) || httpErr.StatusCode != http.StatusNotFound {
 		t.Errorf("expected 404 HTTPError, got %v", err)
@@ -132,7 +132,7 @@ func TestRawSkipsRevalidation(t *testing.T) {
 		_, _ = io.WriteString(w, "log")
 	})
 	for range 2 {
-		body, err := c.Raw("logs", "text/plain")
+		body, err := c.Raw(t.Context(), "logs", "text/plain")
 		if err != nil || string(body) != "log" {
 			t.Fatalf("Raw = %q, %v", body, err)
 		}
@@ -150,7 +150,7 @@ func TestLogin(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `{"login":"octocat"}`)
 	})
-	if got, err := c.Login(); err != nil || got != "octocat" {
+	if got, err := c.Login(t.Context()); err != nil || got != "octocat" {
 		t.Errorf("Login = %q, %v", got, err)
 	}
 }
@@ -167,13 +167,13 @@ func TestRateLimitTracksCoreQuota(t *testing.T) {
 		t.Error("expected no quota before any response")
 	}
 	var out struct{}
-	_ = c.Get("x", &out)
+	_ = c.Get(t.Context(), "x", &out)
 	if remaining, limit, ok := c.RateLimit(); !ok || remaining != 120 || limit != 5000 {
 		t.Errorf("RateLimit = %d, %d, %v", remaining, limit, ok)
 	}
 	resource = "search"
 	c.SetCache(nil)
-	_ = c.Get("y", &out)
+	_ = c.Get(t.Context(), "y", &out)
 	if remaining, _, _ := c.RateLimit(); remaining != 120 {
 		t.Errorf("expected other resources to be ignored, got %d", remaining)
 	}

@@ -64,6 +64,8 @@ type view struct {
 }
 
 func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+
 	var (
 		opts       options
 		tagMatch   string
@@ -111,7 +113,7 @@ func main() {
 		Short: "Watch a pull request for state changes",
 		Long:  "Monitors a pull request, polling for changes and printing updates as they occur.",
 		Args:  cobra.MaximumNArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			owner, repoName, err := resolveRepo(opts.repo)
 			if err != nil {
 				return err
@@ -124,7 +126,7 @@ func main() {
 					return fmt.Errorf("invalid PR number: %s", args[0])
 				}
 			} else {
-				number, err = detectPRForCurrentBranch()
+				number, err = detectPRForCurrentBranch(cmd.Context())
 				if err != nil {
 					return err
 				}
@@ -136,9 +138,9 @@ func main() {
 			}
 			fetcher := pr.NewFetcher(client)
 			env := events.Env{
-				Failures: (&excerpt.Fetcher{API: client, Owner: owner, Repo: repoName}).Failures,
+				Failures: failuresOf(cmd.Context(), client, owner, repoName),
 				Compare: func(before, after string) string {
-					return pr.PushKind(client, owner, repoName, before, after)
+					return pr.PushKind(cmd.Context(), client, owner, repoName, before, after)
 				},
 			}
 
@@ -165,10 +167,10 @@ func main() {
 				},
 				verdicts: []events.EventType{events.PRMerged, events.PRClosed},
 			}
-			return watch(&opts, client, fmt.Sprintf("pr:%s/%s#%d", owner, repoName, number), v, poller.Config[pr.State]{
+			return watch(cmd.Context(), &opts, client, fmt.Sprintf("pr:%s/%s#%d", owner, repoName, number), v, poller.Config[pr.State]{
 				Since: sinceFunc(sinceTime, (*pr.State).Before),
-				Fetch: func() (*pr.State, error) {
-					return fetcher.Fetch(owner, repoName, number)
+				Fetch: func(ctx context.Context) (*pr.State, error) {
+					return fetcher.Fetch(ctx, owner, repoName, number)
 				},
 				Diff: func(old, cur *pr.State) []events.Event {
 					return events.DiffWith(old, cur, env)
@@ -185,7 +187,7 @@ func main() {
 		Short: "Watch a commit for CI status changes",
 		Long:  "Monitors a commit's CI checks, polling for changes and printing updates as they occur.\nAccepts a SHA or a GitHub commit URL (https://github.com/owner/repo/commit/sha).",
 		Args:  cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			var owner, repoName, sha string
 
 			parsed, err := parseCommitURL(args[0])
@@ -195,7 +197,7 @@ func main() {
 				sha = parsed.sha
 			} else {
 				sha = args[0]
-				owner, repoName, err = commitRepo(opts.repo, sha)
+				owner, repoName, err = commitRepo(cmd.Context(), opts.repo, sha)
 				if err != nil {
 					return err
 				}
@@ -206,7 +208,7 @@ func main() {
 				return err
 			}
 			fetcher := commit.NewFetcher(client)
-			env := events.Env{Failures: (&excerpt.Fetcher{API: client, Owner: owner, Repo: repoName}).Failures}
+			env := events.Env{Failures: failuresOf(cmd.Context(), client, owner, repoName)}
 
 			sinceTime, err := parseSince(since, time.Now())
 			if err != nil {
@@ -220,10 +222,10 @@ func main() {
 				verdicts: []events.EventType{events.CIAllPassed, events.CIFailed, events.CISuperseded},
 			}
 			if opts.format == "element" {
-				title := strings.TrimSpace("CI for " + short(sha) + " " + commitSubject(client, owner, repoName, sha))
+				title := strings.TrimSpace("CI for " + short(sha) + " " + commitSubject(cmd.Context(), client, owner, repoName, sha))
 				v.element.Title = func(events.Event) string { return title }
 			}
-			return watch(&opts, client, fmt.Sprintf("commit:%s/%s@%s", owner, repoName, sha), v, cfg)
+			return watch(cmd.Context(), &opts, client, fmt.Sprintf("commit:%s/%s@%s", owner, repoName, sha), v, cfg)
 		},
 	}
 
@@ -232,7 +234,7 @@ func main() {
 		Short: "Watch a branch for new commits",
 		Long:  "Monitors a branch, polling for new commits pushed to it.",
 		Args:  cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			owner, repoName, err := resolveRepo(opts.repo)
 			if err != nil {
 				return err
@@ -241,9 +243,9 @@ func main() {
 			fetcher := branch.NewFetcher()
 
 			v := view{element: output.Element{Resource: []output.Attr{{Key: "repo", Value: owner + "/" + repoName}, {Key: "branch", Value: branchName}}}}
-			return watch(&opts, nil, fmt.Sprintf("branch:%s/%s:%s", owner, repoName, branchName), v, poller.Config[branch.State]{
-				Fetch: func() (*branch.State, error) {
-					return fetcher.Fetch(owner, repoName, branchName)
+			return watch(cmd.Context(), &opts, nil, fmt.Sprintf("branch:%s/%s:%s", owner, repoName, branchName), v, poller.Config[branch.State]{
+				Fetch: func(ctx context.Context) (*branch.State, error) {
+					return fetcher.Fetch(ctx, owner, repoName, branchName)
 				},
 				Diff: events.DiffBranch,
 			})
@@ -258,7 +260,7 @@ func main() {
 			"tags whose commit includes a given commit (reporting immediately if such\n" +
 			"a tag already exists).",
 		Args: cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			owner, repoName, err := resolveRepo(opts.repo)
 			if err != nil {
 				return err
@@ -266,9 +268,9 @@ func main() {
 			fetcher := tag.NewFetcher()
 
 			v := view{element: output.Element{Resource: []output.Attr{{Key: "repo", Value: owner + "/" + repoName}}}}
-			return watch(&opts, nil, fmt.Sprintf("tag:%s/%s:%s:%s", owner, repoName, tagMatch, contains), v, poller.Config[tag.State]{
-				Fetch: func() (*tag.State, error) {
-					return fetcher.Fetch(owner, repoName, tagMatch, contains)
+			return watch(cmd.Context(), &opts, nil, fmt.Sprintf("tag:%s/%s:%s:%s", owner, repoName, tagMatch, contains), v, poller.Config[tag.State]{
+				Fetch: func(ctx context.Context) (*tag.State, error) {
+					return fetcher.Fetch(ctx, owner, repoName, tagMatch, contains)
 				},
 				Diff: events.DiffTag,
 			})
@@ -283,7 +285,7 @@ func main() {
 			"passed and its assets are present, 1 once a release build failed or assets are still missing\n" +
 			"--asset-grace after everything else settled.",
 		Args: cobra.MaximumNArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			target := release.Target{Commit: relCommit, Workflows: relFlows}
 			if len(args) == 1 {
 				target.Tag = args[0]
@@ -309,7 +311,7 @@ func main() {
 
 			owner, repoName, err := resolveRepo(opts.repo)
 			if relCommit != "" {
-				owner, repoName, err = commitRepo(opts.repo, relCommit)
+				owner, repoName, err = commitRepo(cmd.Context(), opts.repo, relCommit)
 			}
 			if err != nil {
 				return err
@@ -318,7 +320,7 @@ func main() {
 			if err != nil {
 				return err
 			}
-			env := events.Env{Failures: (&excerpt.Fetcher{API: client, Owner: owner, Repo: repoName}).Failures}
+			env := events.Env{Failures: failuresOf(cmd.Context(), client, owner, repoName)}
 			rules := release.Rules{Expect: relExpect, MinAssets: relMin, Grace: relGrace}
 
 			cfg := releaseWatch(release.NewFetcher(client, target), env, rules, owner, repoName)
@@ -333,7 +335,7 @@ func main() {
 				},
 				verdicts: []events.EventType{events.ReleaseReady, events.ReleaseBuildFailed, events.ReleaseIncomplete},
 			}
-			return watch(&opts, client, fmt.Sprintf("release:%s/%s:%s:%s:%s", owner, repoName, target.Tag, relCommit, relAfter), v, cfg)
+			return watch(cmd.Context(), &opts, client, fmt.Sprintf("release:%s/%s:%s:%s:%s", owner, repoName, target.Tag, relCommit, relAfter), v, cfg)
 		},
 	}
 
@@ -367,10 +369,13 @@ func main() {
 			"session (CLAUDE_JOB_DIR), whose HC_TERMINAL_ID is another session's, it starts nothing and answers\n" +
 			"with the command for the agent to run in the background itself. Failures never block the agent.",
 		Args: cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			_ = os.Setenv("GH_NO_UPDATE_NOTIFIER", "1")
-			h := agentHook()
-			if err := h.Handle(os.Stdin, os.Stdout); err != nil {
+			h, err := agentHook(cmd.Context())
+			if err == nil {
+				err = h.Handle(os.Stdin, os.Stdout)
+			}
+			if err != nil {
 				fmt.Fprintln(os.Stderr, "gh watch hook:", err)
 			}
 			return nil
@@ -381,19 +386,17 @@ func main() {
 	rootCmd.AddCommand(hookCmd)
 	rootCmd.AddCommand(releaseCmd)
 
-	err := rootCmd.Execute()
+	err := rootCmd.ExecuteContext(ctx)
+	stop()
 	if opts.verdict && !opts.reported {
-		opts.writer(output.Element{}).Write(unsettled(err))
+		opts.writer(ctx, output.Element{}).Write(unsettled(err))
 	}
 	os.Exit(exitCode(err))
 }
 
 // watch runs the poller with the options shared by every command.
-func watch[S any](opts *options, client *ghapi.Client, resource string, v view, cfg poller.Config[S]) (err error) {
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
-
-	writer := opts.writer(v.element)
+func watch[S any](ctx context.Context, opts *options, client *ghapi.Client, resource string, v view, cfg poller.Config[S]) (err error) {
+	writer := opts.writer(ctx, v.element)
 	cfg.ExitOn = buildExitOnEvents(opts.exit, opts.exitOn)
 	var settled *events.Event
 	if opts.verdict {
@@ -437,7 +440,7 @@ func watch[S any](opts *options, client *ghapi.Client, resource string, v view, 
 				return err
 			}
 		}
-		self, err := client.Login()
+		self, err := client.Login(ctx)
 		if err != nil {
 			return err
 		}
@@ -468,13 +471,13 @@ func watch[S any](opts *options, client *ghapi.Client, resource string, v view, 
 }
 
 // writer writes events in the --format, kept by --only and sent to --send.
-func (o *options) writer(el output.Element) *output.Writer {
+func (o *options) writer(ctx context.Context, el output.Element) *output.Writer {
 	w := &output.Writer{Out: os.Stdout, Only: output.ParseMatches(o.only)}
 	if o.format == "element" {
 		w.Render = el.Render
 	}
 	if o.send != "" {
-		w.Send = output.HCSend(o.send)
+		w.Send = output.HCSend(context.WithoutCancel(ctx), o.send) // an interrupted watch still sends its verdict
 	}
 	return w
 }
@@ -508,18 +511,30 @@ func unsettled(err error) events.Event {
 }
 
 // agentHook is the hook of the agent whose environment this is.
-func agentHook() hook.Hook {
-	h := hook.Hook{Terminal: os.Getenv("HC_TERMINAL_ID"), Run: runIn, Now: time.Now, StateDir: stateDir()}
+func agentHook(ctx context.Context) (hook.Hook, error) {
+	h := hook.Hook{
+		Terminal: os.Getenv("HC_TERMINAL_ID"),
+		Run: func(dir, name string, args ...string) (string, error) {
+			return runIn(ctx, dir, name, args...)
+		},
+		Now: time.Now,
+	}
 	if job := os.Getenv("CLAUDE_JOB_DIR"); job != "" { // set in every Claude Code background session, and only there
 		h.Background = true
 		h.StateDir = filepath.Join(job, "tmp")
+		return h, nil
 	}
-	return h
+	dir, err := stateDir()
+	if err != nil {
+		return hook.Hook{}, err
+	}
+	h.StateDir = dir
+	return h, nil
 }
 
 // runIn runs name with args in dir and returns its trimmed stdout.
-func runIn(dir, name string, args ...string) (string, error) {
-	cmd := exec.Command(name, args...) // the hook runs git, gh and hc with arguments it built itself
+func runIn(ctx context.Context, dir, name string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, name, args...) // the hook runs git, gh and hc with arguments it built itself
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
@@ -529,13 +544,16 @@ func runIn(dir, name string, args ...string) (string, error) {
 }
 
 // stateDir is where gh watch keeps the state of the watches it starts.
-func stateDir() string {
+func stateDir() (string, error) {
 	base := os.Getenv("XDG_STATE_HOME")
 	if base == "" {
-		home, _ := os.UserHomeDir()
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("finding the state directory: %w", err)
+		}
 		base = filepath.Join(home, ".local", "state")
 	}
-	return filepath.Join(base, "gh-watch")
+	return filepath.Join(base, "gh-watch"), nil
 }
 
 func short(sha string) string {
@@ -543,9 +561,9 @@ func short(sha string) string {
 }
 
 // commitSubject is the first line of sha's message, from the local repository or else from GitHub; empty when neither has it.
-func commitSubject(client *ghapi.Client, owner, repo, sha string) string {
+func commitSubject(ctx context.Context, client *ghapi.Client, owner, repo, sha string) string {
 	if hexSHA.MatchString(sha) {
-		if out, err := exec.Command("git", "log", "-1", "--format=%s", sha).Output(); err == nil { // sha is hex, so git cannot take it for an option
+		if out, err := exec.CommandContext(ctx, "git", "log", "-1", "--format=%s", sha).Output(); err == nil { // sha is hex, so git cannot take it for an option
 			return strings.TrimSpace(string(out))
 		}
 	}
@@ -554,18 +572,26 @@ func commitSubject(client *ghapi.Client, owner, repo, sha string) string {
 			Message string `json:"message"`
 		} `json:"commit"`
 	}
-	if err := client.Get(fmt.Sprintf("repos/%s/%s/commits/%s", owner, repo, sha), &c); err != nil {
+	if err := client.Get(ctx, fmt.Sprintf("repos/%s/%s/commits/%s", owner, repo, sha), &c); err != nil {
 		return ""
 	}
 	subject, _, _ := strings.Cut(c.Commit.Message, "\n")
 	return subject
 }
 
+// failuresOf describes the failed checks of a repository with excerpts of their logs.
+func failuresOf(ctx context.Context, client *ghapi.Client, owner, repo string) func([]checks.CheckRun) []checks.Failure {
+	fetcher := &excerpt.Fetcher{API: client, Owner: owner, Repo: repo}
+	return func(failing []checks.CheckRun) []checks.Failure {
+		return fetcher.Failures(ctx, failing)
+	}
+}
+
 // commitWatch polls the checks of sha and ends once they all passed (exit 0), one failed (exit 1) or they were superseded (exit 4).
 func commitWatch(fetcher commit.Fetcher, env events.Env, owner, repo, sha string) poller.Config[commit.State] {
 	return poller.Config[commit.State]{
-		Fetch: func() (*commit.State, error) {
-			return fetcher.Fetch(owner, repo, sha)
+		Fetch: func(ctx context.Context) (*commit.State, error) {
+			return fetcher.Fetch(ctx, owner, repo, sha)
 		},
 		Diff: func(old, cur *commit.State) []events.Event {
 			return events.DiffCommitWith(old, cur, env)
@@ -593,8 +619,8 @@ func commitWatch(fetcher commit.Fetcher, env events.Env, owner, repo, sha string
 // releaseWatch polls a release and ends once it is ready (exit 0), a release build failed or its assets stayed incomplete (exit 1).
 func releaseWatch(fetcher *release.Fetcher, env events.Env, rules release.Rules, owner, repo string) poller.Config[release.State] {
 	return poller.Config[release.State]{
-		Fetch: func() (*release.State, error) {
-			return fetcher.Fetch(owner, repo)
+		Fetch: func(ctx context.Context) (*release.State, error) {
+			return fetcher.Fetch(ctx, owner, repo)
 		},
 		Diff: func(old, cur *release.State) []events.Event {
 			return events.DiffRelease(old, cur, rules, env)
@@ -696,12 +722,12 @@ func resolveRepo(flag string) (owner, name string, err error) {
 // commitRepo resolves the repository of a bare commit: -R or GH_REPO when given, else the current
 // repository if one of its remote branches contains the commit, else the first remote that has one.
 // A fork's commit is readable through its base repository too, but its CI ran in the fork.
-func commitRepo(flag, sha string) (owner, name string, err error) {
+func commitRepo(ctx context.Context, flag, sha string) (owner, name string, err error) {
 	owner, name, err = resolveRepo(flag)
 	if flag != "" || os.Getenv("GH_REPO") != "" {
 		return owner, name, err
 	}
-	remotes := remotesContaining(sha)
+	remotes := remotesContaining(ctx, sha)
 	if len(remotes) == 0 || err == nil && slices.ContainsFunc(remotes, func(r repository.Repository) bool {
 		return strings.EqualFold(r.Owner, owner) && strings.EqualFold(r.Name, name)
 	}) {
@@ -713,15 +739,15 @@ func commitRepo(flag, sha string) (owner, name string, err error) {
 var hexSHA = regexp.MustCompile(`^[0-9a-fA-F]{4,40}$`)
 
 // remotesContaining returns the repositories of the git remotes with a branch that contains sha.
-func remotesContaining(sha string) []repository.Repository {
+func remotesContaining(ctx context.Context, sha string) []repository.Repository {
 	if !hexSHA.MatchString(sha) {
 		return nil
 	}
-	refs, err := exec.Command("git", "for-each-ref", "--contains="+sha, "--format=%(refname)", "refs/remotes/").Output() // sha is hex, so git cannot take it for an option
+	refs, err := exec.CommandContext(ctx, "git", "for-each-ref", "--contains="+sha, "--format=%(refname)", "refs/remotes/").Output() // sha is hex, so git cannot take it for an option
 	if err != nil {
 		return nil
 	}
-	urls, err := exec.Command("git", "config", "--get-regexp", `^remote\..*\.url$`).Output()
+	urls, err := exec.CommandContext(ctx, "git", "config", "--get-regexp", `^remote\..*\.url$`).Output()
 	if err != nil {
 		return nil
 	}
@@ -778,8 +804,8 @@ func parseCommitURL(s string) (*commitRef, error) {
 	}, nil
 }
 
-func detectPRForCurrentBranch() (int, error) {
-	stdout, _, err := gh.Exec("pr", "view", "--json", "number", "--jq", ".number")
+func detectPRForCurrentBranch(ctx context.Context) (int, error) {
+	stdout, _, err := gh.ExecContext(ctx, "pr", "view", "--json", "number", "--jq", ".number")
 	if err != nil {
 		return 0, fmt.Errorf("detecting PR for current branch: %w\nTip: pass a PR number as an argument, or run from a branch with an open PR", err)
 	}
