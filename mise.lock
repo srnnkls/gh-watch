@@ -34,6 +34,40 @@ checksum_source = "mise-versions"
 url = "https://github.com/noirbizarre/gh-settings/releases/download/0.3.0/gh-settings_0.3.0_darwin-arm64"
 url_api = "https://api.github.com/repos/noirbizarre/gh-settings/releases/assets/515218279"
 
+[[tools."github:srnnkls/henia"]]
+version = "0.1.5"
+backend = "github:srnnkls/henia"
+specifiers = ["0.1.5"]
+
+[tools."github:srnnkls/henia"."platforms.linux-x64"]
+checksum = "sha256:a86de014529a7388e5a8c77b6bc296ab2d394e76b95ea2d30fc241a387c1fe61"
+url = "https://github.com/srnnkls/henia/releases/download/v0.1.5/henia-cli-x86_64-unknown-linux-gnu.tar.xz"
+url_api = "https://api.github.com/repos/srnnkls/henia/releases/assets/943024289"
+provenance = "github-attestations"
+
+[tools."github:srnnkls/henia"."platforms.macos-arm64"]
+checksum = "sha256:4bb7cff9a3e64e58eaef65df0f9f1706744053596260339550959fbfc4af44c9"
+url = "https://github.com/srnnkls/henia/releases/download/v0.1.5/henia-cli-aarch64-apple-darwin.tar.xz"
+url_api = "https://api.github.com/repos/srnnkls/henia/releases/assets/943024182"
+provenance = "github-attestations"
+
+[[tools."github:srnnkls/satz"]]
+version = "0.3.1"
+backend = "github:srnnkls/satz"
+specifiers = ["0.3.1"]
+
+[tools."github:srnnkls/satz"."platforms.linux-x64"]
+checksum = "sha256:c2a063b321a46e71497354580048b4f5f09b85f4aac556672021defe09f79f07"
+url = "https://github.com/srnnkls/satz/releases/download/v0.3.1/satz-cli-x86_64-unknown-linux-gnu.tar.xz"
+url_api = "https://api.github.com/repos/srnnkls/satz/releases/assets/912941489"
+provenance = "github-attestations"
+
+[tools."github:srnnkls/satz"."platforms.macos-arm64"]
+checksum = "sha256:9fa18d0587b2f1704b11f7de27da2948f6e93cbb8d06f3dbe4bcfd57c5885da0"
+url = "https://github.com/srnnkls/satz/releases/download/v0.3.1/satz-cli-aarch64-apple-darwin.tar.xz"
+url_api = "https://api.github.com/repos/srnnkls/satz/releases/assets/912941421"
+provenance = "github-attestations"
+
 [[tools.go]]
 version = "1.25.3"
 backend = "core:go"

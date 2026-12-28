@@ -82,6 +82,101 @@ local data = ###"""
           ".golangci.yml"
         ]
       },
+      "henia": {
+        "check": "git ls-files -z -- ':(glob)README.md' ':(glob)docs/**/*.md' ':(glob)plugin/CLAUDE.md' ':(glob)CLAUDE.md' ':(glob)plugin/skills/watch-branch/SKILL.md' ':(glob)plugin/skills/watch-commit/SKILL.md' ':(glob)plugin/skills/watch-pr/SKILL.md' ':(glob)plugin/skills/watch-release/SKILL.md' ':(glob)plugin/skills/watch-tag/SKILL.md' | xargs -0 -r henia lint --strict --disable unused-component",
+        "glob": [
+          "README.md",
+          "docs/**/*.md",
+          "plugin/CLAUDE.md",
+          "CLAUDE.md",
+          "plugin/skills/watch-branch/SKILL.md",
+          "plugin/skills/watch-commit/SKILL.md",
+          "plugin/skills/watch-pr/SKILL.md",
+          "plugin/skills/watch-release/SKILL.md",
+          "plugin/skills/watch-tag/SKILL.md",
+          "henia.toml"
+        ]
+      },
+      "satz-docs": {
+        "check": "git ls-files -z -- ':(glob)README.md' ':(glob)docs/**/*.md' | xargs -0 -r satz lint --strict --disable over-budget",
+        "exclude": [],
+        "glob": [
+          "README.md",
+          "docs/**/*.md",
+          "satz.toml",
+          ".satz/lint/**/*.md"
+        ]
+      },
+      "satz-plugin": {
+        "check": "git ls-files -z -- ':(glob)plugin/CLAUDE.md' | xargs -0 -r satz lint --strict",
+        "exclude": [],
+        "glob": [
+          "plugin/CLAUDE.md",
+          "satz.toml",
+          ".satz/lint/**/*.md"
+        ]
+      },
+      "satz-project": {
+        "check": "git ls-files -z -- ':(glob)CLAUDE.md' | xargs -0 -r satz lint --strict",
+        "exclude": [],
+        "glob": [
+          "CLAUDE.md",
+          "satz.toml",
+          ".satz/lint/**/*.md"
+        ]
+      },
+      "satz-rules": {
+        "check": "satz lint test",
+        "glob": [
+          ".satz/lint/**/*.md",
+          "satz.toml"
+        ]
+      },
+      "satz-watch-branch": {
+        "check": "git ls-files -z -- ':(glob)plugin/skills/watch-branch/SKILL.md' | xargs -0 -r satz lint --strict",
+        "exclude": [],
+        "glob": [
+          "plugin/skills/watch-branch/SKILL.md",
+          "satz.toml",
+          ".satz/lint/**/*.md"
+        ]
+      },
+      "satz-watch-commit": {
+        "check": "git ls-files -z -- ':(glob)plugin/skills/watch-commit/SKILL.md' | xargs -0 -r satz lint --strict",
+        "exclude": [],
+        "glob": [
+          "plugin/skills/watch-commit/SKILL.md",
+          "satz.toml",
+          ".satz/lint/**/*.md"
+        ]
+      },
+      "satz-watch-pr": {
+        "check": "git ls-files -z -- ':(glob)plugin/skills/watch-pr/SKILL.md' | xargs -0 -r satz lint --strict",
+        "exclude": [],
+        "glob": [
+          "plugin/skills/watch-pr/SKILL.md",
+          "satz.toml",
+          ".satz/lint/**/*.md"
+        ]
+      },
+      "satz-watch-release": {
+        "check": "git ls-files -z -- ':(glob)plugin/skills/watch-release/SKILL.md' | xargs -0 -r satz lint --strict",
+        "exclude": [],
+        "glob": [
+          "plugin/skills/watch-release/SKILL.md",
+          "satz.toml",
+          ".satz/lint/**/*.md"
+        ]
+      },
+      "satz-watch-tag": {
+        "check": "git ls-files -z -- ':(glob)plugin/skills/watch-tag/SKILL.md' | xargs -0 -r satz lint --strict",
+        "exclude": [],
+        "glob": [
+          "plugin/skills/watch-tag/SKILL.md",
+          "satz.toml",
+          ".satz/lint/**/*.md"
+        ]
+      },
       "tool-lock": {
         "check": "mise lock --check --quiet",
         "fix": "mise lock --quiet",
@@ -214,6 +309,101 @@ local data = ###"""
         "check": "goreleaser check",
         "glob": [
           ".goreleaser.yaml"
+        ]
+      },
+      "henia": {
+        "check": "git ls-files -z -- ':(glob)README.md' ':(glob)docs/**/*.md' ':(glob)plugin/CLAUDE.md' ':(glob)CLAUDE.md' ':(glob)plugin/skills/watch-branch/SKILL.md' ':(glob)plugin/skills/watch-commit/SKILL.md' ':(glob)plugin/skills/watch-pr/SKILL.md' ':(glob)plugin/skills/watch-release/SKILL.md' ':(glob)plugin/skills/watch-tag/SKILL.md' | xargs -0 -r henia lint --strict --disable unused-component",
+        "glob": [
+          "README.md",
+          "docs/**/*.md",
+          "plugin/CLAUDE.md",
+          "CLAUDE.md",
+          "plugin/skills/watch-branch/SKILL.md",
+          "plugin/skills/watch-commit/SKILL.md",
+          "plugin/skills/watch-pr/SKILL.md",
+          "plugin/skills/watch-release/SKILL.md",
+          "plugin/skills/watch-tag/SKILL.md",
+          "henia.toml"
+        ]
+      },
+      "satz-docs": {
+        "check": "git ls-files -z -- ':(glob)README.md' ':(glob)docs/**/*.md' | xargs -0 -r satz lint --strict --disable over-budget",
+        "exclude": [],
+        "glob": [
+          "README.md",
+          "docs/**/*.md",
+          "satz.toml",
+          ".satz/lint/**/*.md"
+        ]
+      },
+      "satz-plugin": {
+        "check": "git ls-files -z -- ':(glob)plugin/CLAUDE.md' | xargs -0 -r satz lint --strict",
+        "exclude": [],
+        "glob": [
+          "plugin/CLAUDE.md",
+          "satz.toml",
+          ".satz/lint/**/*.md"
+        ]
+      },
+      "satz-project": {
+        "check": "git ls-files -z -- ':(glob)CLAUDE.md' | xargs -0 -r satz lint --strict",
+        "exclude": [],
+        "glob": [
+          "CLAUDE.md",
+          "satz.toml",
+          ".satz/lint/**/*.md"
+        ]
+      },
+      "satz-rules": {
+        "check": "satz lint test",
+        "glob": [
+          ".satz/lint/**/*.md",
+          "satz.toml"
+        ]
+      },
+      "satz-watch-branch": {
+        "check": "git ls-files -z -- ':(glob)plugin/skills/watch-branch/SKILL.md' | xargs -0 -r satz lint --strict",
+        "exclude": [],
+        "glob": [
+          "plugin/skills/watch-branch/SKILL.md",
+          "satz.toml",
+          ".satz/lint/**/*.md"
+        ]
+      },
+      "satz-watch-commit": {
+        "check": "git ls-files -z -- ':(glob)plugin/skills/watch-commit/SKILL.md' | xargs -0 -r satz lint --strict",
+        "exclude": [],
+        "glob": [
+          "plugin/skills/watch-commit/SKILL.md",
+          "satz.toml",
+          ".satz/lint/**/*.md"
+        ]
+      },
+      "satz-watch-pr": {
+        "check": "git ls-files -z -- ':(glob)plugin/skills/watch-pr/SKILL.md' | xargs -0 -r satz lint --strict",
+        "exclude": [],
+        "glob": [
+          "plugin/skills/watch-pr/SKILL.md",
+          "satz.toml",
+          ".satz/lint/**/*.md"
+        ]
+      },
+      "satz-watch-release": {
+        "check": "git ls-files -z -- ':(glob)plugin/skills/watch-release/SKILL.md' | xargs -0 -r satz lint --strict",
+        "exclude": [],
+        "glob": [
+          "plugin/skills/watch-release/SKILL.md",
+          "satz.toml",
+          ".satz/lint/**/*.md"
+        ]
+      },
+      "satz-watch-tag": {
+        "check": "git ls-files -z -- ':(glob)plugin/skills/watch-tag/SKILL.md' | xargs -0 -r satz lint --strict",
+        "exclude": [],
+        "glob": [
+          "plugin/skills/watch-tag/SKILL.md",
+          "satz.toml",
+          ".satz/lint/**/*.md"
         ]
       },
       "tool-lock": {

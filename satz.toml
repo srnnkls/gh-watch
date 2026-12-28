@@ -1,0 +1,10 @@
+[lint]
+enable = ["bold-run-in-head", "bold-emphasis", "caps-emphasis"]
+
+[lint.config.duplicate-content]
+min-words = 5
+
+[lint.config.over-budget.max-page]
+".md" = 600
+"plugin/skills/watch-pr/SKILL.md" = 900
+"plugin/skills/watch-release/SKILL.md" = 750
