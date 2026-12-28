@@ -16,6 +16,8 @@ issues:
 linters:
   default: standard
   enable:
+  - bodyclose
+  - contextcheck
   - errorlint
   - exhaustive
   - forcetypeassert
@@ -25,10 +27,13 @@ linters:
   - gosec
   - nilerr
   - nilnil
+  - noctx
   - nolintlint
   - perfsprint
   - prealloc
   - revive
+  - rowserrcheck
+  - sqlclosecheck
   - unconvert
   - unparam
   - usestdlibvars
@@ -41,7 +46,12 @@ linters:
       - revive
       - unparam
       path: _test\.go
+    - linters:
+      - errcheck
+      source: (^|\{)\s*_(, _)* =\s
   settings:
+    errcheck:
+      check-blank: true
     exhaustive:
       default-signifies-exhaustive: false
     gochecksumtype:

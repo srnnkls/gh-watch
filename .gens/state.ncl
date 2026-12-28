@@ -6,23 +6,39 @@
       entries = {
         "actions.can_approve_pull_request_reviews" = { owned = "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b" },
         "actions.default_workflow_permissions" = { owned = "6f3658822a73dc4c1d09ba64a062d0d1ef89fb250f5f5923c3a1755c2f63b1db" },
-        rulesets = { owned = "4855a0fb01e0b20f56deb70e1a0609e435584b2f3dfd3eaa85c86017496f7268" },
+        "rulesets[name=\"ci\"]" = { owned = "eb8b0f0d421f689aaf2b268ea54e0b012830c0842b61c8cbc4820f84e5c29d8e" },
+        "rulesets[name=\"ci\"].bypass_actors" = { owned = "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945" },
+        "rulesets[name=\"ci\"].conditions" = { owned = "e7cd9f1f298c8048e74d304de6f73be077701353caa4cc0c01bd19e0ce5a376a" },
+        "rulesets[name=\"ci\"].enforcement" = { owned = "db0fb2bf5ebc424454c3e11b5ee8bfb43af24a52e561aa49e94143831dc6fd93" },
+        "rulesets[name=\"ci\"].rules[type=\"required_status_checks\"]" = { owned = "93cb6910f51f24cd3c4bdc4cb25a543fd547c677da98fceb6dcaf50df9148536" },
+        "rulesets[name=\"ci\"].rules[type=\"required_status_checks\"].parameters" = { owned = "64ac293e3cc2284dfd33c5626da291d1d4ef2c1fd24c63485bcec34556674575" },
+        "rulesets[name=\"ci\"].target" = { owned = "fcce49047e714afffc4f1581b5ce472263ed7631521c9c8d5bcded98d3988d6d" },
         version = { owned = "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b" },
       },
       containers = [
         "actions",
+        "rulesets",
+        "rulesets[name=\"ci\"]",
+        "rulesets[name=\"ci\"].rules",
+        "rulesets[name=\"ci\"].rules[type=\"required_status_checks\"]",
       ],
     },
     origins = {
       "actions.can_approve_pull_request_reviews" = "gh-settings/gh-settings.actions.can_approve_pull_request_reviews",
       "actions.default_workflow_permissions" = "gh-settings/gh-settings.actions.default_workflow_permissions",
-      rulesets = "gh-settings/gh-settings.rulesets",
+      "rulesets[name=\"ci\"]" = "gh-settings/gh-settings.rulesets.ci",
+      "rulesets[name=\"ci\"].bypass_actors" = "gh-settings/gh-settings.rulesets.ci.bypass_actors",
+      "rulesets[name=\"ci\"].conditions" = "gh-settings/gh-settings.rulesets.ci.conditions",
+      "rulesets[name=\"ci\"].enforcement" = "gh-settings/gh-settings.rulesets.ci.enforcement",
+      "rulesets[name=\"ci\"].rules[type=\"required_status_checks\"]" = "gh-settings/gh-settings.rulesets.ci.rules.required_status_checks",
+      "rulesets[name=\"ci\"].rules[type=\"required_status_checks\"].parameters" = "gh-settings/gh-settings.rulesets.ci.rules.required_status_checks.parameters",
+      "rulesets[name=\"ci\"].target" = "gh-settings/gh-settings.rulesets.ci.target",
       version = "gh-settings/gh-settings.version",
     },
     registries = {
       gh-settings = {
         registry = "loqui",
-        commit = "9a8402588d3ea84b6e66a3d5b35cf9adc2126cc7",
+        commit = "003becd662f1c7e7a78886002478942f189cfec9",
       },
     },
     created = true,
@@ -36,7 +52,7 @@
         "jobs.gate.env.MISE_LOCKED" = { owned = "391552c099c101b131feaf24c5795a6a15bc8ec82015424e0d2b4274a369a0bf" },
         "jobs.gate.env.MISE_LOCKED_SCOPES" = { owned = "471cacee86a419f75111098ba664eeb1e7db51b9436a9821c23851df5ed52c15" },
         "jobs.gate.runs-on" = { owned = "143aa7b7add26b5b9dac6a97b3c390d5c93105c52bf6bb961bd28bc38176114a" },
-        "jobs.gate.steps" = { owned = "47f3b42fb2c2fb448df143f949007a8bc40e235891df2c7edc24cd7c728768af" },
+        "jobs.gate.steps" = { owned = "724466a7df98944421a0966f689f7039d6da62bd79a883371ce61ccd63fa57ca" },
         "jobs.gate.strategy" = { owned = "e458be59f2fbac89387195b0c55a2f10e06439d7b5c79610ba488d4ffc05e6b7" },
         "jobs.gate.timeout-minutes" = { owned = "624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4" },
         name = { owned = "ef173e6ef1eadabebf697a84c0c819b54cd6176f87a2d15098eb6316e5d84b12" },
@@ -86,7 +102,7 @@
     registries = {
       github-actions = {
         registry = "loqui",
-        commit = "9a8402588d3ea84b6e66a3d5b35cf9adc2126cc7",
+        commit = "003becd662f1c7e7a78886002478942f189cfec9",
       },
     },
     sources = {
@@ -97,7 +113,7 @@
     registries = {
       release-please = {
         registry = "loqui",
-        commit = "9a8402588d3ea84b6e66a3d5b35cf9adc2126cc7",
+        commit = "003becd662f1c7e7a78886002478942f189cfec9",
       },
     },
     text = {
@@ -110,12 +126,12 @@
     registries = {
       golangci-lint = {
         registry = "loqui",
-        commit = "9a8402588d3ea84b6e66a3d5b35cf9adc2126cc7",
+        commit = "003becd662f1c7e7a78886002478942f189cfec9",
       },
     },
     text = {
-      hash = "1adcb8ed31df9315ea99e084195b34a71737045e07c59e4b548af39afb5811fc",
-      origin = "golangci-lint/golangci-lint.config",
+      hash = "8dd2795919ece3be992c31a48cb8bcc1d946b27a59eb0bddf8e643cda112ed62",
+      origin = "golangci-lint/golangci-lint.outputs.\".golangci.yml\"",
       source = 'registry,
     },
   },
@@ -132,7 +148,7 @@
     registries = {
       release-please = {
         registry = "loqui",
-        commit = "9a8402588d3ea84b6e66a3d5b35cf9adc2126cc7",
+        commit = "003becd662f1c7e7a78886002478942f189cfec9",
       },
     },
     sources = {
@@ -144,7 +160,7 @@
     registries = {
       hk = {
         registry = "loqui",
-        commit = "9a8402588d3ea84b6e66a3d5b35cf9adc2126cc7",
+        commit = "003becd662f1c7e7a78886002478942f189cfec9",
       },
     },
     text = {
@@ -163,7 +179,7 @@
         "settings.lockfile_platforms[=\"linux-x64\"]" = { owned = "8def0d7e4a8dd04bd853afa8d981a0fad00544bc8fcf500a450912f130bab394" },
         "settings.lockfile_platforms[=\"macos-arm64\"]" = { owned = "b995fbcf0f43e0f868d64448ce086ce9b2be4840e5444a415c01ab493302c60f" },
         "tasks.\"test:go\".description" = { owned = "76ce79cc9032ea388d4dc57cd341fdaf530774308fde1d9a8b9d9f5cf44dd4f5" },
-        "tasks.\"test:go\".run" = { owned = "21b87d8ba3905b722972b015062532e5ebc43088fd2eae02242ce8034fd32350" },
+        "tasks.\"test:go\".run" = { owned = "23fd99a09bf973a29ef9feb3b765fb3f1ba91d1e9f323707bf598dd8f5fbd420" },
         "tasks.test.depends[=\"test:*\"]" = { owned = "7f99be9a0fcfe66dd13d5880341407a252bb8192c9b33ffc1434cec9839843c6" },
         "tasks.test.description" = { owned = "b92e650084b966e3007af37522cd4e76db61b293264ce28ddf0feeaf2911f89f" },
         "tools.\"github:noirbizarre/gh-settings\"" = { owned = "a09e2d94133d00d7d72ce4dcb988afb0adf5e34fc0dd8068f9fd582899d63034" },
@@ -208,15 +224,15 @@
     registries = {
       gh-settings = {
         registry = "loqui",
-        commit = "9a8402588d3ea84b6e66a3d5b35cf9adc2126cc7",
+        commit = "003becd662f1c7e7a78886002478942f189cfec9",
       },
       hk = {
         registry = "loqui",
-        commit = "9a8402588d3ea84b6e66a3d5b35cf9adc2126cc7",
+        commit = "003becd662f1c7e7a78886002478942f189cfec9",
       },
       mise = {
         registry = "loqui",
-        commit = "9a8402588d3ea84b6e66a3d5b35cf9adc2126cc7",
+        commit = "003becd662f1c7e7a78886002478942f189cfec9",
       },
     },
     created = true,
@@ -248,7 +264,7 @@
     registries = {
       release-please = {
         registry = "loqui",
-        commit = "9a8402588d3ea84b6e66a3d5b35cf9adc2126cc7",
+        commit = "003becd662f1c7e7a78886002478942f189cfec9",
       },
     },
     created = true,
